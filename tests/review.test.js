@@ -52,4 +52,9 @@ assert.ok(manifest.icons.some(icon => icon.src === 'icons/subnetlab-icon.svg'));
 const swSource = fs.readFileSync('sw.js', 'utf8');
 new vm.Script(swSource, { filename: 'sw.js' });
 
+const readme = fs.readFileSync('README.md', 'utf8');
+for (const section of ['Run locally', 'Test', 'PWA installation', 'Keyboard and accessibility', 'Contributing']) {
+  assert.ok(readme.includes(`## ${section}`), `README is missing section: ${section}`);
+}
+
 console.log('Review tests passed');
