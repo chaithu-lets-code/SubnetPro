@@ -12,21 +12,21 @@
     auth:     {x: 770, y: 340},
     web:      {x: 570, y: 330},
   };
-  
+
   let dnsMode = 'recursive', dnsCurrentStep = 0, dnsAnimId = null, dnsPlaying = false;
   let dnsPlayTimer = null, dnsActiveNodes = [], dnsCacheEntries = [];
   let dnsSpeedMode = 'slow';
-  
+
   function setDnsSpeed(s) {
     dnsSpeedMode = s;
     ['slow','normal','fast'].forEach(x => {
-      const el = document.getElementById('nspeed-' + x);
+      const el = document.getElementById('dns-speed-' + x);
       if (el) el.classList.toggle('active', x === s);
     });
   }
   function dnsGetSegDur()    { return {slow:1300, normal:700, fast:320}[dnsSpeedMode]; }
   function dnsGetAutoDelay() { return {slow:5000, normal:2600, fast:1300}[dnsSpeedMode]; }
-  
+
   // ─── DNS Chain labels ───
   const DNS_RECURSIVE_CHAIN = [
     'Browser Cache','OS + /etc/hosts','Router Cache','Resolver Cache',
@@ -56,7 +56,7 @@
     if (dnsMode === 'iterative') return DNS_ITERATIVE_CHAIN;
     return DNS_NXDOMAIN_CHAIN;
   }
-  
+
   function updateDnsChain(step) {
     const chainEl = document.getElementById('dns-chain-bar');
     if (!chainEl) return;
@@ -72,7 +72,7 @@
     });
     chainEl.innerHTML = html;
   }
-  
+
   // ─────────────────────────────────────────
   // DNS RECURSIVE STEPS — 12 steps (complete real-world chain)
   // ─────────────────────────────────────────
@@ -119,7 +119,7 @@
       fields:[{k:'Resolver IP',v:'8.8.8.8 (Google DNS)',c:'#38d9c0'},{k:'RD Flag',v:'1 (Recursion Desired)'},{k:'Resolver Cache',v:'❌ MISS'},{k:'Next Step',v:'Query Root NS →',c:'#fbbf24'}],
       cacheAdd: null
     },
-   
+
     // ── FORWARD: query walks DOWN the hierarchy ───────────────────────────────
     {
       step:5, title:'Step 5 — Resolver Queries Root Name Server',
@@ -154,7 +154,7 @@
       fields:[{k:'Auth NS',v:'ns1.google.com',c:'#a78bfa'},{k:'Auth NS IP',v:'216.239.32.10 (glue)'},{k:'Managed by',v:'Google LLC'},{k:'Chain Step',v:'Forward ③: TLD → Auth NS (bottom!)'}],
       cacheAdd: {domain:'google.com NS',type:'NS',value:'ns1.google.com',ttl:'172800s'}
     },
-   
+
     // ── UNWIND: answer bubbles back UP through every hop ──────────────────────
     {
       step:8, title:'Step 8 — Auth NS Returns Answer (AA=1) → TLD NS',
@@ -189,7 +189,7 @@
       fields:[{k:'Answer',v:'142.250.182.100',c:'#38d9c0'},{k:'Chain Step',v:'Unwind ③: Root → Resolver ✓',c:'#fbbf24'},{k:'Resolver caches',v:'300s TTL'},{k:'Recursive chain',v:'Fully unwound ✓'}],
       cacheAdd: {domain:'www.google.com',type:'A',value:'142.250.182.100',ttl:'300s'}
     },
-   
+
     // ── DELIVER ───────────────────────────────────────────────────────────────
     {
       step:11, title:'Step 11 — Resolver Returns Final Answer to PC',
@@ -214,7 +214,7 @@
       cacheAdd: null
     }
   ];
-  
+
   // ─────────────────────────────────────────
   // DNS ITERATIVE STEPS — 12 steps
   // ─────────────────────────────────────────
@@ -486,14 +486,14 @@
       cacheAdd: null
     }
   ];
-  
+
   function dnsSetMode(mode) {
     dnsMode = mode;
     dnsReset();
     document.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));
     const tab = document.getElementById('dns-tab-' + mode);
     if (tab) tab.classList.add('active');
-  
+
     const descEl = document.getElementById('dns-mode-desc');
     const totalEl = document.getElementById('dns-step-total');
     const steps = dnsGetActiveSteps();
@@ -509,19 +509,19 @@
     }
     updateDnsChain(0);
   }
-  
+
   function dnsDrawTopo(activeEdge, pktX, pktY, pktColor, pktLabel, pktCard, animStyle, animT, animSeg) {
     const svg = document.getElementById('dns-svg');
     if (!svg) return;
     const N = DNS_NODES;
     const aN = dnsActiveNodes;
-  
+
     let html = `<defs>
       <marker id="rtr-arrow" viewBox="0 0 8 8" refX="6" refY="4" markerWidth="4" markerHeight="4" orient="auto-start-reverse">
         <path d="M1 1L7 4L1 7" fill="none" stroke="currentColor" stroke-width="1.5"/>
       </marker>
     </defs>`;
-  
+
     // Edges
     html += svgEdge(N.pc.x, N.pc.y, N.sw.x, N.sw.y, aN.includes('pc')&&aN.includes('sw'), '#5b9cf6');
     html += svgEdge(N.sw.x, N.sw.y, N.rtr.x, N.rtr.y, aN.includes('sw')&&aN.includes('rtr'), '#5b9cf6');
@@ -535,16 +535,16 @@
     html += svgEdge(N.tld.x, N.tld.y, N.auth.x, N.auth.y, false, '#444', true);
     // Web server
     html += svgEdge(N.inet.x, N.inet.y, N.web.x, N.web.y, aN.includes('web')&&aN.includes('inet'), '#4ade80', true);
-  
+
     // Labels
     html += `<text x="200" y="295" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="7.5" fill="#5a6080">LAN 192.168.1.0/24</text>`;
     html += `<text x="420" y="195" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="7.5" fill="#5a6080">Internet</text>`;
     html += `<text x="800" y="55" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="7.5" fill="#5a6080">DNS Hierarchy</text>`;
-  
+
     // Zone brackets
     html += `<rect x="22" y="235" width="306" height="55" rx="4" fill="none" stroke="rgba(91,156,246,0.08)" stroke-width="1" stroke-dasharray="4,3"/>`;
     html += `<rect x="530" y="50" width="270" height="320" rx="4" fill="none" stroke="rgba(251,191,36,0.06)" stroke-width="1" stroke-dasharray="4,3"/>`;
-  
+
     // Nodes
     html += svgPC(N.pc.x, N.pc.y, 'pc', 'PC\nBrowser', aN.includes('pc'));
     html += svgSwitch(N.sw.x, N.sw.y, 'sw', 'Switch', aN.includes('sw'));
@@ -555,7 +555,7 @@
     html += svgNS(N.tld.x, N.tld.y, 'tld', '.com TLD NS', 'a.gtld-servers.net', aN.includes('tld'), '#a78bfa');
     html += svgNS(N.auth.x, N.auth.y, 'auth', 'Auth NS', 'ns1.google.com', aN.includes('auth'), '#4ade80');
     html += svgServer(N.web.x, N.web.y, 'web', 'Web Server\n142.250.182.100', aN.includes('web'), '#4ade80');
-  
+
     // ─── Animated packet — style varies by mode ───────────────────────────────
     if (pktX !== undefined) {
       const lines = pktLabel.split('\n');
@@ -650,7 +650,7 @@
 
     svg.innerHTML = html;
   }
-  
+
   // Ease helpers
   function easeInOut(t) { return t < 0.5 ? 2*t*t : -1+(4-2*t)*t; }
   // Cubic ease-out — crisp deceleration for iterative "hop" feel
@@ -775,12 +775,12 @@
       dnsAnimateIterative(s, uniqPath, nodes);
     }
   }
-  
+
   function dnsFinalizeStep(s) {
     if (s.cacheAdd) { dnsCacheEntries.push(s.cacheAdd); dnsRenderCache(); }
     dnsUpdateUI();
   }
-  
+
   function dnsUpdateUI() {
     const steps = dnsGetActiveSteps();
     const step = dnsCurrentStep;
@@ -790,7 +790,7 @@
     if (numEl) numEl.textContent = step;
     if (prog) prog.style.width = (step / steps.length * 100) + '%';
     updateDnsChain(step);
-  
+
     if (step === 0) {
       if (info) info.innerHTML = `<div class="step-tag" style="background:rgba(56,217,192,0.1);color:var(--cyan)">READY</div>
         <div class="step-title">Select a query mode and press ▶ Play to begin DNS resolution</div>
@@ -798,12 +798,12 @@
       document.getElementById('dns-pkt-fields').innerHTML = '<div style="color:var(--muted);font-family:var(--mono);font-size:11px;">Start the animation to see query details…</div>';
       return;
     }
-  
+
     const s = steps[step - 1];
     if (info) info.innerHTML = `<div class="step-tag" style="background:${s.tagBg};color:${s.tagColor}">${s.tag}</div>
       <div class="step-title">${s.title}</div>
       <div class="step-desc">${s.desc}</div>`;
-  
+
     const fieldsEl = document.getElementById('dns-pkt-fields');
     if (fieldsEl && s.fields) {
       let fhtml = '<div class="pkt-fields">';
@@ -814,7 +814,7 @@
       fieldsEl.innerHTML = fhtml;
     }
   }
-  
+
   function dnsRenderCache() {
     const tbody = document.getElementById('dns-cache-body');
     const note = document.getElementById('dns-cache-note');
@@ -832,7 +832,7 @@
     ).join('');
     if (note) note.textContent = `${dnsCacheEntries.length} record(s) cached by resolver`;
   }
-  
+
   function dnsStep(dir) {
     if (dnsAnimId) { cancelAnimationFrame(dnsAnimId); clearTimeout(dnsAnimId); dnsAnimId = null; }
     const steps = dnsGetActiveSteps();
@@ -844,7 +844,7 @@
     dnsUpdateUI();
     if (newStep > 0) dnsAnimateStep(newStep);
   }
-  
+
   function dnsTogglePlay() {
     dnsPlaying = !dnsPlaying;
     const btn = document.getElementById('dns-play-btn');
@@ -852,7 +852,7 @@
     if (dnsPlaying) dnsAutoPlay();
     else clearTimeout(dnsPlayTimer);
   }
-  
+
   function dnsAutoPlay() {
     if (!dnsPlaying) return;
     const steps = dnsGetActiveSteps();
@@ -865,7 +865,7 @@
     dnsStep(1);
     dnsPlayTimer = setTimeout(dnsAutoPlay, dnsGetAutoDelay());
   }
-  
+
   function dnsReset() {
     dnsPlaying = false;
     clearTimeout(dnsPlayTimer);
@@ -879,6 +879,23 @@
     dnsUpdateUI();
     dnsRenderCache();
     updateDnsChain(0);
+  }
+
+  window.dnsStopAnimations = function() {
+    dnsPlaying = false;
+    clearTimeout(dnsPlayTimer);
+    dnsPlayTimer = null;
+    if(dnsAnimId) {
+      cancelAnimationFrame(dnsAnimId);
+      clearTimeout(dnsAnimId);
+      dnsAnimId = null;
+    }
+    const btn = document.getElementById('dns-play-btn');
+    if(btn) btn.textContent = '▶ Play';
+  };
+
+  if(typeof window.registerPageCleanup === 'function') {
+    window.registerPageCleanup('dns', window.dnsStopAnimations);
   }
 
   document.addEventListener("DOMContentLoaded", function () {

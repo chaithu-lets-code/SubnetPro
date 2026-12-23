@@ -61,7 +61,7 @@
   function setError(msg) {
     const el = document.getElementById('asn-output');
     if (el) el.innerHTML = `
-      <div style="color:var(--red);font-family:var(--mono);font-size:12px;padding:12px;background:rgba(248,113,113,0.08);border-radius:8px;margin-top:10px;">${msg}</div>`;
+      <div style="color:var(--red);font-family:var(--mono);font-size:12px;padding:12px;background:rgba(248,113,113,0.08);border-radius:8px;margin-top:10px;">${safeText(msg)}</div>`;
   }
 
   async function ripeGet(endpoint, params) {

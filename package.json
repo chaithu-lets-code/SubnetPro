@@ -1,0 +1,7 @@
+{
+  "name": "subnetlab-pro",
+  "private": true,
+  "scripts": {
+    "test": "node tests/review.test.js"
+  }
+}

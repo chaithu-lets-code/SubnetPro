@@ -105,6 +105,10 @@
       <span class="icon">⚡</span> Unit Converters
       <span class="nav-badge u-tone-cyan-soft">New</span>
     </button>
+    <button class="nav-btn" data-page="qos">
+      <span class="icon">🎚️</span> QoS DSCP Reference
+      <span class="nav-badge u-tone-cyan-soft">New</span>
+    </button>
     <button class="nav-btn" data-page="vpn">
       <span class="icon">🔑</span> WireGuard Keys
       <span class="nav-badge u-tone-cyan-soft">New</span>
@@ -428,7 +432,7 @@
     </div>
     <div class="dev-links">
       <a class="dev-link" href="https://www.linkedin.com/in/chaithanya-katari-k/" target="_blank">💼 LinkedIn</a>
-      <a class="dev-link inl-s9" href="/cdn-cgi/l/email-protection#47242f262e332f327675727407202a262e2b6924282a">✉️ Gmail</a>
+      <a class="dev-link inl-s9" href="mailto:chaithu1253@gmail.com">✉️ Gmail</a>
       <a class="dev-link inl-s10" href="https://wa.me/917799012005" target="_blank">💬 WhatsApp</a>
       <span class="dev-link inl-s11">📍 Bengaluru, IN</span>
     </div>
@@ -1772,7 +1776,7 @@ show interfaces ge-0/0/1 detail | match filter</pre>
         </div>
       </div>
     </div>
-    
+
 
     <!-- ── ACL Simulator ── -->
     <div class="card">
@@ -2054,7 +2058,7 @@ show interfaces ge-0/0/1 detail | match filter</pre>
             <div class="inl-s164">Akamai Technologies</div>
           </div>
         </div>
-        <a class="contact-card inl-s165" href="/cdn-cgi/l/email-protection#f7949f969e839f82c6c5c2c4b7909a969e9bd994989a">
+        <a class="contact-card inl-s165" href="mailto:chaithu1253@gmail.com">
           <span class="inl-s166">
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
               <rect x="2" y="4" width="20" height="16" rx="3" stroke="#ea4335" stroke-width="1.8"/>
@@ -2063,7 +2067,7 @@ show interfaces ge-0/0/1 detail | match filter</pre>
           </span>
           <div>
             <div class="inl-s167">Email</div>
-            <div class="inl-s168"><span class="__cf_email__" data-cfemail="dab9b2bbb3aeb2afebe8efe99abdb7bbb3b6f4b9b5b7">[email&#160;protected]</span></div>
+            <div class="inl-s168">chaithu1253@gmail.com</div>
           </div>
         </a>
         <a class="contact-card inl-s165" href="https://wa.me/917799012005" target="_blank">
@@ -3635,9 +3639,9 @@ show interfaces ge-0/0/1 detail | match filter</pre>
       <button class="btn btn-reset" data-call="dnsReset()">↺ Reset</button>
       <div class="speed-group">
         <span class="speed-label">Speed</span>
-        <button class="speed-btn active" id="nspeed-slow" data-call="setDnsSpeed('slow')">🐢 Slow</button>
-        <button class="speed-btn" id="nspeed-normal" data-call="setDnsSpeed('normal')">⚡ Normal</button>
-        <button class="speed-btn" id="nspeed-fast" data-call="setDnsSpeed('fast')">🚀 Fast</button>
+        <button class="speed-btn active" id="dns-speed-slow" data-call="setDnsSpeed('slow')">🐢 Slow</button>
+        <button class="speed-btn" id="dns-speed-normal" data-call="setDnsSpeed('normal')">⚡ Normal</button>
+        <button class="speed-btn" id="dns-speed-fast" data-call="setDnsSpeed('fast')">🚀 Fast</button>
       </div>
       <div class="step-counter">Step <span id="dns-step-num">0</span> / <span id="dns-step-total">12</span></div>
     </div>
@@ -3991,7 +3995,7 @@ show interfaces ge-0/0/1 detail | match filter</pre>
     <div class="page-title">TCP — Segment Deep Dive</div>
     <div class="page-desc">6 Scenarios · Handshake · Data Transfer · Congestion Control · Teardown · Retransmit · RST · CCIE Level</div>
   </div>
- 
+
   <!-- Scenario Tabs -->
   <div class="inl-s467">
     <button class="tcp-mode-tab mode-tab active u-btn-chip" id="tcp-tab-handshake"
@@ -4019,12 +4023,12 @@ show interfaces ge-0/0/1 detail | match filter</pre>
       ⛔ RST / Reset
     </button>
   </div>
- 
+
   <!-- Mode description -->
   <div id="tcp-mode-desc" class="inl-s469">
     <strong class="u-text-amber">3-Way Handshake</strong> — SYN → SYN-ACK → ACK. Watch the ISN math, option negotiation, and TCP state transitions.
   </div>
- 
+
   <!-- Legend -->
   <div class="legend inl-s57">
     <div class="legend-item"><div class="legend-dot u-bg-amber"></div>SYN / Request</div>
@@ -4034,18 +4038,18 @@ show interfaces ge-0/0/1 detail | match filter</pre>
     <div class="legend-item"><div class="legend-dot inl-s443"></div>RST / Lost</div>
     <div class="legend-item"><div class="legend-dot u-bg-cyan"></div>SACK / Recovery</div>
   </div>
- 
+
   <!-- Ladder Diagram (topology header + sequence diagram combined) -->
   <div class="topo-wrap inl-s31">
     <div class="topo-label">Topology + Wireshark Ladder Diagram — past steps dimmed · current step animated · TCP state badges live</div>
     <svg id="tcp-svg" viewBox="0 0 760 400" xmlns="http://www.w3.org/2000/svg" class="inl-s470"></svg>
   </div>
- 
+
   <!-- Progress Bar -->
   <div class="progress-bar">
     <div class="progress-fill u-w-0" id="tcp-progress"></div>
   </div>
- 
+
   <!-- Controls -->
   <div class="ctrl-bar">
     <button class="btn btn-primary" data-call="tcpStep(-1)">◀ Prev</button>
@@ -4061,24 +4065,24 @@ show interfaces ge-0/0/1 detail | match filter</pre>
     </div>
     <div class="step-counter">Step <span id="tcp-step-num">0</span> / <span id="tcp-step-total">4</span></div>
   </div>
- 
+
   <!-- Chain Bar -->
   <div class="dns-chain" id="tcp-chain-bar"></div>
- 
+
   <!-- Step Info + Packet Fields -->
   <div class="step-info" id="tcp-step-info">
     <div class="step-tag u-tone-blue-soft">READY</div>
     <div class="step-title">Select a scenario and press ▶ Play to begin TCP deep dive</div>
     <div class="step-desc">The diagram shows <strong>both</strong> visual styles: a topology header (Client ↔ Server nodes with live TCP state badges) and a Wireshark-style ladder sequence diagram below it. Every past step stays visible — dimmed — so you can see the full segment history at once.</div>
   </div>
- 
+
   <div class="card inl-s418">
     <div class="card-hdr">📦 TCP Segment Fields</div>
     <div id="tcp-pkt-fields">
       <div class="u-mono-11-muted-alt">Start the animation to see detailed TCP segment field breakdown…</div>
     </div>
   </div>
- 
+
   <!-- TCP State Reference Card -->
   <div class="card inl-s32">
     <div class="card-hdr">📚 TCP State Machine Quick Reference</div>
@@ -4123,7 +4127,7 @@ show interfaces ge-0/0/1 detail | match filter</pre>
     <div class="page-title">🔒 TLS Handshake Deep Dive</div>
     <div class="page-sub">Beginner → TAC → CCIE level — TLS 1.3, TLS 1.2, Resumption, Cert Validation, mTLS, Alerts</div>
   </div>
- 
+
   <!-- Scenario tabs -->
   <div class="inl-s479">
     <button class="tls-mode-tab mode-tab active u-btn-chip" id="tls-tab-tls13"
@@ -4151,12 +4155,12 @@ show interfaces ge-0/0/1 detail | match filter</pre>
       🚨 Alerts & Errors
     </button>
   </div>
- 
+
   <!-- Mode description -->
   <div id="tls-mode-desc" class="inl-s469">
     <strong class="u-text-amber">TLS 1.3 Handshake</strong> — 1 RTT. ClientHello with key share, encrypted certificate, PFS by default, 0-RTT session tickets. The modern standard.
   </div>
- 
+
   <!-- Legend -->
   <div class="legend inl-s57">
     <div class="legend-item"><div class="legend-dot u-bg-amber"></div>ClientHello / Request</div>
@@ -4166,18 +4170,18 @@ show interfaces ge-0/0/1 detail | match filter</pre>
     <div class="legend-item"><div class="legend-dot inl-s480"></div>mTLS Client Auth</div>
     <div class="legend-item"><div class="legend-dot inl-s443"></div>Alert / Error</div>
   </div>
- 
+
   <!-- Ladder Diagram -->
   <div class="topo-wrap inl-s31">
     <div class="topo-label">Topology + Wireshark Ladder Diagram — past steps dimmed · current step animated · TLS state badges live</div>
     <svg id="tls-svg" viewBox="0 0 760 400" xmlns="http://www.w3.org/2000/svg" class="inl-s470"></svg>
   </div>
- 
+
   <!-- Progress Bar -->
   <div class="progress-bar">
     <div class="progress-fill u-w-0" id="tls-progress"></div>
   </div>
- 
+
   <!-- Controls -->
   <div class="ctrl-bar">
     <button class="btn btn-primary" data-call="tlsStep(-1)">◀ Prev</button>
@@ -4193,20 +4197,20 @@ show interfaces ge-0/0/1 detail | match filter</pre>
     </div>
     <div class="step-counter">Step <span id="tls-step-num">0</span> / <span id="tls-step-total">7</span></div>
   </div>
- 
+
   <!-- Chain Bar -->
   <div class="dns-chain" id="tls-chain-bar"></div>
- 
+
   <!-- Step Info -->
   <div class="step-info" id="tls-step-info">
     <div class="step-tag u-tone-blue-soft">READY</div>
     <div class="step-title">Select a scenario and press ▶ Play to begin TLS deep dive</div>
     <div class="step-desc">Each step shows the exact TLS record being exchanged, with live cipher suite negotiation state and certificate chain validation panel updating at every step.</div>
   </div>
- 
+
   <!-- Three panels side by side: TLS Fields | Cipher Suite | Certificate Chain -->
   <div class="inl-s481">
- 
+
     <!-- TLS Record Fields -->
     <div class="card">
       <div class="card-hdr">📦 TLS Record Fields</div>
@@ -4214,7 +4218,7 @@ show interfaces ge-0/0/1 detail | match filter</pre>
         <div class="u-mono-11-muted-alt">Start the animation to see TLS record field breakdown…</div>
       </div>
     </div>
- 
+
     <!-- Cipher Suite Breakdown -->
     <div class="card">
       <div class="card-hdr">🔐 Cipher Suite (Live)</div>
@@ -4222,7 +4226,7 @@ show interfaces ge-0/0/1 detail | match filter</pre>
         <div class="u-mono-11-muted-alt">Cipher suite details appear here during the handshake…</div>
       </div>
     </div>
- 
+
     <!-- Certificate Chain -->
     <div class="card">
       <div class="card-hdr">📜 Certificate Chain</div>
@@ -4230,9 +4234,9 @@ show interfaces ge-0/0/1 detail | match filter</pre>
         <div class="u-mono-11-muted-alt">Certificate details appear when a certificate is present in this step…</div>
       </div>
     </div>
- 
+
   </div>
- 
+
   <!-- TLS Quick Reference Card -->
   <div class="card inl-s32">
     <div class="card-hdr">📚 TLS Quick Reference — TAC / CCIE</div>
@@ -4275,7 +4279,7 @@ show interfaces ge-0/0/1 detail | match filter</pre>
     <div class="page-title">NAT / PAT — Network Address Translation</div>
     <div class="page-desc">4 Scenarios · Static NAT · Dynamic NAT · PAT Overload · Port Forwarding · Live Translation Table</div>
   </div>
- 
+
   <!-- Scenario Tabs -->
   <div class="inl-s467">
     <button class="nat-mode-tab mode-tab active u-btn-chip" id="nat-tab-static"
@@ -4295,12 +4299,12 @@ show interfaces ge-0/0/1 detail | match filter</pre>
       ↩️ Port Forwarding
     </button>
   </div>
- 
+
   <!-- Mode description -->
   <div id="nat-mode-desc" class="inl-s469">
     <strong class="u-text-blue">Static NAT</strong> — Permanent 1:1 mapping. Learn all four NAT address types.
   </div>
- 
+
   <!-- Legend -->
   <div class="legend inl-s57">
     <div class="legend-item"><div class="legend-dot inl-s429"></div>Inside (Private)</div>
@@ -4309,18 +4313,18 @@ show interfaces ge-0/0/1 detail | match filter</pre>
     <div class="legend-item"><div class="legend-dot inl-s456"></div>Port Forwarding</div>
     <div class="legend-item"><div class="legend-dot u-bg-cyan"></div>PAT Session</div>
   </div>
- 
+
   <!-- Topology Canvas -->
   <div class="topo-wrap">
     <div class="topo-label">Network Topology — watch packets transform at the NAT boundary (dashed yellow line)</div>
     <svg id="nat-svg" viewBox="0 0 760 390" xmlns="http://www.w3.org/2000/svg" class="inl-s457"></svg>
   </div>
- 
+
   <!-- Progress Bar -->
   <div class="progress-bar">
     <div class="progress-fill u-w-0" id="nat-progress"></div>
   </div>
- 
+
   <!-- Controls -->
   <div class="ctrl-bar">
     <button class="btn btn-primary" data-call="natStep(-1)">◀ Prev</button>
@@ -4329,24 +4333,24 @@ show interfaces ge-0/0/1 detail | match filter</pre>
     <button class="btn btn-reset"   data-call="natReset()">↺ Reset</button>
     <div class="speed-group">
       <span class="speed-label">Speed</span>
-      <button class="speed-btn"        id="nspeed-slow"   data-call="natSetSpeed('slow')">🐢 Slow</button>
-      <button class="speed-btn active" id="nspeed-normal" data-call="natSetSpeed('normal')">⚡ Normal</button>
-      <button class="speed-btn"        id="nspeed-fast"   data-call="natSetSpeed('fast')">🚀 Fast</button>
-      <button class="speed-btn inl-s458"        id="nspeed-manual" data-call="natSetSpeed('manual')">👆 Manual</button>
+      <button class="speed-btn"        id="nat-speed-slow"   data-call="natSetSpeed('slow')">🐢 Slow</button>
+      <button class="speed-btn active" id="nat-speed-normal" data-call="natSetSpeed('normal')">⚡ Normal</button>
+      <button class="speed-btn"        id="nat-speed-fast"   data-call="natSetSpeed('fast')">🚀 Fast</button>
+      <button class="speed-btn inl-s458"        id="nat-speed-manual" data-call="natSetSpeed('manual')">👆 Manual</button>
     </div>
     <div class="step-counter">Step <span id="nat-step-num">0</span> / <span id="nat-step-total">6</span></div>
   </div>
- 
+
   <!-- Chain Bar -->
   <div class="dns-chain" id="nat-chain-bar"></div>
- 
+
   <!-- Step Info -->
   <div class="step-info" id="nat-step-info">
     <div class="step-tag u-tone-blue-soft">READY</div>
     <div class="step-title">Select a scenario and press ▶ Play to begin NAT simulation</div>
     <div class="step-desc">Packets are animated across the NAT boundary. Watch the source/destination IP and port fields change as they cross the router. The live translation table below updates exactly like <code>show ip nat translations</code>.</div>
   </div>
- 
+
   <!-- Packet Fields + NAT Table -->
   <div class="inl-s459">
     <div>
@@ -4384,7 +4388,7 @@ show interfaces ge-0/0/1 detail | match filter</pre>
       </div>
     </div>
   </div>
- 
+
   <!-- Reference Card -->
   <div class="card inl-s32">
     <div class="card-hdr">📚 NAT / PAT Quick Reference</div>
@@ -4422,7 +4426,7 @@ show interfaces ge-0/0/1 detail | match filter</pre>
     <div class="page-title">DHCP Relay Agent — ip helper-address</div>
     <div class="page-desc">Cross-Subnet DHCP · Option 82 · Multi-Server · Lease Renewal · DECLINE & NAK · RFC 3046</div>
   </div>
- 
+
   <!-- Scenario tabs -->
   <div class="inl-s479">
     <button class="relay-mode-tab mode-tab active u-btn-chip" id="relay-tab-basic"
@@ -4446,12 +4450,12 @@ show interfaces ge-0/0/1 detail | match filter</pre>
       ⛔ DECLINE & NAK
     </button>
   </div>
- 
+
   <!-- Mode description -->
   <div id="relay-mode-desc" class="inl-s469">
     <strong class="u-text-amber">Basic Relay</strong> — DORA across subnets. How ip helper-address works, giaddr field, relay unicast to server, server pool selection. The core concept.
   </div>
- 
+
   <!-- Legend -->
   <div class="legend">
     <div class="legend-item"><div class="legend-dot u-bg-amber"></div>DISCOVER</div>
@@ -4461,13 +4465,13 @@ show interfaces ge-0/0/1 detail | match filter</pre>
     <div class="legend-item"><div class="legend-dot u-bg-cyan"></div>Option 82</div>
     <div class="legend-item"><div class="legend-dot inl-s443"></div>DECLINE / NAK</div>
   </div>
- 
+
   <!-- Topology -->
   <div class="topo-wrap">
     <div class="topo-label">Network Topology — Two subnets separated by Relay Agent (Router)</div>
     <svg id="relay-svg" viewBox="0 0 760 220" xmlns="http://www.w3.org/2000/svg" class="inl-s495"></svg>
   </div>
- 
+
   <!-- Progress + Controls -->
   <div class="progress-bar"><div class="progress-fill u-w-0" id="relay-progress"></div></div>
   <div class="ctrl-bar">
@@ -4483,17 +4487,17 @@ show interfaces ge-0/0/1 detail | match filter</pre>
     </div>
     <div class="step-counter">Step <span id="relay-step-num">0</span> / <span id="relay-step-total">6</span></div>
   </div>
- 
+
   <!-- Chain bar -->
   <div class="dns-chain" id="relay-chain-bar"></div>
- 
+
   <!-- Step info -->
   <div class="step-info" id="relay-step-info">
     <div class="step-tag u-tone-blue-soft">READY</div>
     <div class="step-title">Select a scenario above and press ▶ Play</div>
     <div class="step-desc">Watch how DHCP Relay Agent (ip helper-address) enables DHCP across subnets, with Option 82 subscriber identity, multi-server redundancy, lease renewal, and error handling.</div>
   </div>
- 
+
   <!-- Packet Fields + Pool side by side -->
   <div class="inl-s432">
     <div>
@@ -4515,12 +4519,12 @@ show interfaces ge-0/0/1 detail | match filter</pre>
       </div>
     </div>
   </div>
- 
+
   <!-- Reference Card -->
   <div class="card inl-s435">
     <div class="card-hdr">📚 DHCP Relay — TAC Quick Reference</div>
     <div class="inl-s496">
- 
+
       <div class="u-panel-sm">
         <div class="inl-s497">Cisco IOS Config</div>
         <div class="inl-s498">
@@ -4530,12 +4534,12 @@ show interfaces ge-0/0/1 detail | match filter</pre>
           <span class="inl-s114">! Multiple = redundancy</span>
         </div>
       </div>
- 
+
       <div class="u-panel-sm">
         <div class="inl-s499">giaddr (Gateway IP)</div>
         <div class="u-text-11-muted2">Set by relay to its interface IP on client subnet. DHCP server uses this to select the right address pool. Critical field — must match a pool scope.</div>
       </div>
- 
+
       <div class="u-panel-sm">
         <div class="inl-s500">Option 82 Config</div>
         <div class="inl-s498">
@@ -4547,12 +4551,12 @@ show interfaces ge-0/0/1 detail | match filter</pre>
           &nbsp;ip dhcp snooping trust
         </div>
       </div>
- 
+
       <div class="u-panel-sm">
         <div class="inl-s501">T1 / T2 Timers</div>
         <div class="u-text-11-muted2">T1 (50%): Unicast renewal directly to server. No relay needed.<br>T2 (87.5%): Broadcast rebind — relay invoked again.<br>Expiry: Client goes to INIT state, loses IP.</div>
       </div>
- 
+
       <div class="u-panel-sm">
         <div class="inl-s502">Common TAC Issues</div>
         <div class="u-text-11-muted2">
@@ -4562,7 +4566,7 @@ show interfaces ge-0/0/1 detail | match filter</pre>
           IP conflict → DECLINE → restart DORA
         </div>
       </div>
- 
+
       <div class="u-panel-sm">
         <div class="inl-s503">Debug Commands</div>
         <div class="inl-s498">
@@ -4573,9 +4577,9 @@ show interfaces ge-0/0/1 detail | match filter</pre>
           clear ip dhcp conflict *
         </div>
       </div>
- 
+
     </div>
- 
+
     <div class="inl-s478">
       <span class="u-text-blue">Wireshark:</span> bootp  |  bootp.option.dhcp == 1 (DISC)  |  bootp.option.dhcp == 6 (NAK)  |  bootp.option.dhcp == 4 (DECLINE) &nbsp;|&nbsp;
       <span class="u-text-amber">UDP Ports:</span> Client→67 (Discover/Request)  |  Relay→67 (forward to server)  |  Server→68 (Offer/ACK to client)

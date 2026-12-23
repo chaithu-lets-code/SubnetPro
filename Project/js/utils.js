@@ -1,24 +1,33 @@
-  // ─── CORE UTILS ──────────────────────────────────────────────────────────
+// ─── CORE UTILS ──────────────────────────────────────────────────────────
   const $ = id => document.getElementById(id);
   const ip2n = ip => ip.split('.').reduce((a,b) => (a*256) + (+b), 0) >>> 0;
   const n2ip = n => [24,16,8,0].map(s => (n>>s)&0xff).join('.');
   const toBin8 = n => (n & 0xff).toString(2).padStart(8,'0');
   const maskFromP = p => p===0 ? 0 : (0xffffffff << (32-p)) >>> 0;
-  
+
   function validateIP(ip) {
     const p = ip.trim().split('.');
     if(p.length !== 4) return false;
     return p.every(o => o !== '' && !isNaN(o) && +o >= 0 && +o <= 255);
   }
   function validatePrefix(s) {
-    const p = parseInt(s.replace('/','').trim());
-    return !isNaN(p) && p >= 0 && p <= 32;
+    if (typeof s !== 'string' && typeof s !== 'number') return false;
+    const val = String(s).trim().replace(/^\//, '').trim();
+    if (!/^\d+$/.test(val)) return false;
+    const p = Number(val);
+    return Number.isInteger(p) && p >= 0 && p <= 32;
   }
-  function getPrefix(s) { return parseInt(s.replace('/','').trim()); }
+  function getPrefix(s) {
+    if (typeof s !== 'string' && typeof s !== 'number') return NaN;
+    const val = String(s).trim().replace(/^\//, '').trim();
+    return /^\d+$/.test(val) ? Number(val) : NaN;
+  }
   function prefixFromMask(m) {
-    let n = ip2n(m), c = 0;
-    for(let i = 31; i >= 0; i--) { if((n>>i)&1) c++; else break; }
-    return c;
+    if (!validateIP(m)) return null;
+    const n = ip2n(m);
+    const binary = [24,16,8,0].map(s => ((n >>> s) & 255).toString(2).padStart(8,'0')).join('');
+    if (!/^1*0*$/.test(binary)) return null;
+    return (binary.match(/^1*/) || [''])[0].length;
   }
 
   // ─── HTML ESCAPER (XSS guard for innerHTML interpolation) ────────────────
@@ -36,10 +45,10 @@
   // ═══════════════════════════════════════════════════
   // UTILITY
   // ═══════════════════════════════════════════════════
-  
+
   //function easeInOut(t) { return t < 0.5 ? 2*t*t : -1+(4-2*t)*t; }
   window.easeInOut = function(t) { return t < 0.5 ? 2*t*t : -1+(4-2*t)*t; }
-  
+
   // ─── SVG Node Helpers ───
   function svgPC(x, y, id, label, active) {
     const c = active ? '#5b9cf6' : '#1e2438', bc = active ? '#5b9cf6' : '#2a3550', tc = active ? '#fff' : '#8892b0';
@@ -158,31 +167,35 @@
   }
 
   window.validatePrefix = function(p){
-    if(!p) return false;
-  
-    // supports "/24" or "24"
-    const val = p.startsWith('/') ? p.slice(1) : p;
+    if(p === null || p === undefined) return false;
+    const val = String(p).trim().startsWith('/')
+      ? String(p).trim().slice(1).trim()
+      : String(p).trim();
+    if(!/^\d+$/.test(val)) return false;
     const num = Number(val);
-  
-    return !isNaN(num) && num >= 0 && num <= 32;
+    return Number.isInteger(num) && num >= 0 && num <= 32;
   }
 
   window.getPrefix = function(p){
-    return Number(p.startsWith('/') ? p.slice(1) : p);
+    if(p === null || p === undefined) return NaN;
+    const val = String(p).trim().startsWith('/')
+      ? String(p).trim().slice(1).trim()
+      : String(p).trim();
+    return /^\d+$/.test(val) ? Number(val) : NaN;
   }
 
   window.prefixFromMask = function(mask){
     if(!mask || !validateIP(mask)) return null;
-  
+
     const parts = mask.split('.');
     let binary = parts.map(p => Number(p).toString(2).padStart(8,'0')).join('');
-  
-    // count continuous 1s from left
+    if(!/^1*0*$/.test(binary)) return null;
+
     let prefix = 0;
     for(let i = 0; i < binary.length; i++){
       if(binary[i] === '1') prefix++;
       else break;
     }
-  
+
     return prefix;
   }

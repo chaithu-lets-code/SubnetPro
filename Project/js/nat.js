@@ -19,7 +19,7 @@ const NAT_NODES = {
 function natSetSpeed(s) {
   natSpeedMode = s;
   ['slow','normal','fast','manual'].forEach(x => {
-    const el = document.getElementById('nspeed-' + x);
+    const el = document.getElementById('nat-speed-' + x);
     if (el) el.classList.toggle('active', x === s);
   });
 }
@@ -772,6 +772,23 @@ function natReset() {
   natUpdateUI();
   natRenderTable();
   natUpdateChain(0);
+}
+
+window.natStopAnimations = function() {
+  natPlaying = false;
+  clearTimeout(natPlayTimer);
+  natPlayTimer = null;
+  if(natAnimId) {
+    cancelAnimationFrame(natAnimId);
+    clearTimeout(natAnimId);
+    natAnimId = null;
+  }
+  const btn = document.getElementById('nat-play-btn');
+  if(btn) btn.textContent = '▶ Play';
+};
+
+if(typeof window.registerPageCleanup === 'function') {
+  window.registerPageCleanup('nat', window.natStopAnimations);
 }
 
 document.addEventListener('DOMContentLoaded', function () {

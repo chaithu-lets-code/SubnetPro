@@ -2,7 +2,7 @@
   // INIT
   // ═══════════════════════════════════════════════════
 
-  
+
   window.addEventListener('resize', () => {
     if (document.getElementById('page-dhcp').classList.contains('active')) dhcpDrawTopo(false);
     if (document.getElementById('page-dns').classList.contains('active')) dnsDrawTopo(false);
@@ -18,7 +18,7 @@
     if (document.getElementById('page-ospf-fc')   && document.getElementById('page-ospf-fc').classList.contains('active'))   fcResize();
 
   });
- 
+
 
 
 
@@ -91,7 +91,7 @@ function loadPageScripts(id) {
 
 
 // ─── NAVIGATION ──────────────────────────────────────────────────────────
-function gotoPage(id, btn) {
+function gotoPage(id, btn, updateHistory = true) {
   // Validate target page exists before mutating UI state
   const pg = $('page-'+id);
   if(!pg) {
@@ -118,6 +118,37 @@ function gotoPage(id, btn) {
     else if(history && history.pushState) history.pushState(null, '', '#'+id);
   } catch(e) { /* ignore in non-browser/file:// contexts */ }
 }
+
+function gotoPage(id, btn, updateHistory = true) {
+  const pg = $('page-'+id);
+  if(!pg) {
+    if(!document.querySelector('.page.active')) {
+      const fallback = $('page-calc');
+      if(fallback) fallback.classList.add('active');
+    }
+    return;
+  }
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  pg.classList.add('active'); void pg.offsetWidth; pg.classList.add('fade-up');
+  if(btn) btn.classList.add('active');
+  syncSidebarActiveSection();
+  if(window.innerWidth <= 700) closeMob();
+
+  loadPageScripts(id).then(() => runPageInit(id)).catch(err => console.error(err));
+
+  try {
+    if(updateHistory && history && history.pushState && location.hash !== '#'+id) {
+      history.pushState({ page:id }, '', '#'+id);
+    }
+  } catch(e) { /* ignore in non-browser/file:// contexts */ }
+}
+
+window.addEventListener('popstate', () => {
+  const id = (location.hash || '#calc').slice(1);
+  const btn = document.querySelector('.nav-btn[data-page="'+id+'"]');
+  gotoPage(id, btn, false);
+});
 
 // Safe wrapper: only invokes if the function is defined globally
 function _call(name, ...args) {
@@ -486,9 +517,9 @@ function calculate() {
   const network = (ipNum & mask) >>> 0;
   const broadcast = (network | wild) >>> 0;
   const totalIPs = Math.pow(2, 32-prefix);
-  const hosts = prefix >= 31 ? totalIPs : totalIPs - 2;
-  const first = prefix === 32 ? network : network + 1;
-  const last = prefix === 32 ? broadcast : broadcast - 1;
+  const hosts = prefix === 32 ? 1 : (prefix === 31 ? 2 : totalIPs - 2);
+  const first = prefix === 32 || prefix === 31 ? network : network + 1;
+  const last = prefix === 32 || prefix === 31 ? broadcast : broadcast - 1;
 
   const oct1 = parseInt(rawIP.split('.')[0]);
   let cls = '—';
@@ -602,7 +633,11 @@ function renderSteps(ip, prefix, mask, network, broadcast, first, last, hosts, t
     { n:'Step 3 — Write the subnet mask', b:`Prefix /${prefix} → all 1s for first ${prefix} bits, all 0s for rest<br>= <code>${n2ip(mask)}</code><br>= <code>${maskBin}</code>` },
     { n:'Step 4 — AND operation → Network Address', b:`IP AND Mask = Network<br><code>${ipBin}</code><br>AND <code>${maskBin}</code><br>= <code>${netBin}</code><br>= <span class="hl">${n2ip(network)}</span>` },
     { n:'Step 5 — Broadcast Address', b:`Set all host bits to 1:<br>Network <code>${n2ip(network)}</code> with /${prefix}<br>→ Broadcast = <span class="hl">${n2ip(broadcast)}</span>` },
-    { n:'Step 6 — Usable Host Range', b:`First host = network + 1 = <span class="hl2">${n2ip(first)}</span><br>Last host = broadcast - 1 = <span class="hl2">${n2ip(last)}</span><br>Formula: 2<sup>${32-prefix}</sup>${prefix<=30?' − 2':''} = <span class="hl">${hosts.toLocaleString()} usable hosts</span>` }
+    { n:'Step 6 — Usable Host Range', b:`${prefix===32
+      ? `Host-only prefix: the network and broadcast addresses are the same host.<br>Host: <span class="hl2">${n2ip(first)}</span><br>Formula: 2<sup>0</sup> = <span class="hl">1 usable host</span>`
+      : prefix===31
+        ? `Point-to-point /31: both addresses are usable hosts.<br>Hosts: <span class="hl2">${n2ip(first)}</span> – <span class="hl2">${n2ip(last)}</span><br>Formula: 2<sup>1</sup> = <span class="hl">2 usable hosts</span>`
+        : `First host = network + 1 = <span class="hl2">${n2ip(first)}</span><br>Last host = broadcast - 1 = <span class="hl2">${n2ip(last)}</span><br>Formula: 2<sup>${32-prefix}</sup> − 2 = <span class="hl">${hosts.toLocaleString()} usable hosts</span>`}` }
   ];
 
   $('steps-box').innerHTML = steps.map((s,i) => `
@@ -2324,8 +2359,8 @@ function aclSimReset() {
       document.getElementById('theme-btn').textContent = '🌙';
     }
   }
-  
-  
+
+
   // ─── TOAST ───────────────────────────────────────────────────────────────
   function showToast(msg) {
     var t = document.getElementById('sl-toast');
@@ -2342,7 +2377,7 @@ function aclSimReset() {
     clearTimeout(t._timer);
     t._timer = setTimeout(function(){ t.style.opacity = '0'; }, 2600);
   }
-  
+
   // ─── SHAREABLE URL ───────────────────────────────────────────────────────
   function shareURL() {
     var ip  = (document.getElementById('ip-in')  || {value:''}).value.trim();
@@ -2355,7 +2390,7 @@ function aclSimReset() {
       prompt('Copy this shareable link:', url);
     }
   }
-  
+
   function loadFromURL() {
     try {
       var p = new URLSearchParams(window.location.search);
@@ -2367,11 +2402,11 @@ function aclSimReset() {
       var hash = (window.location.hash||'').replace('#','');
       if (hash && hash !== 'calc') {
         var nb = document.querySelector('.nav-btn[data-page="' + hash + '"]');
-        gotoPage(hash, nb);
+        gotoPage(hash, nb, false);
       }
     } catch(e) {}
   }
-  
+
   // ─── PDF EXPORT ──────────────────────────────────────────────────────────
   function exportPDF() {
     var ip  = (document.getElementById('ip-in')  || {value:'—'}).value || '—';
@@ -2410,17 +2445,17 @@ function aclSimReset() {
       +'</body></html>');
     w.document.close();
   }
-  
+
   // ─── VISUAL SUBNET TREE ──────────────────────────────────────────────────
   var vstNodes  = [];
   var vstNextId = 0;
   var vstDepthColors = ['#5b9cf6','#38d9c0','#a78bfa','#fb923c','#f472b6','#4ade80','#fbbf24'];
-  
+
   function vstLoad(val) {
     document.getElementById('vst-input').value = val;
     vstInit();
   }
-  
+
   function vstInit() {
     var el  = document.getElementById('vst-input');
     var raw = el ? el.value.trim() : '';
@@ -2437,7 +2472,7 @@ function aclSimReset() {
     vstNodes.push({ id: vstNextId++, net: net, prefix: pfx, parentId: null, depth: 0, divided: false });
     vstRender();
   }
-  
+
   function vstReset() {
     vstNodes = [];
     var tw = document.getElementById('vst-table-wrap');
@@ -2445,7 +2480,7 @@ function aclSimReset() {
     if (tw) tw.style.display = 'none';
     if (tb) tb.innerHTML = '';
   }
-  
+
   function vstDivide(id) {
     var node = vstNodes.find(function(n){ return n.id === id; });
     if (!node || node.divided || node.prefix >= 30) { showToast('Cannot divide beyond /30'); return; }
@@ -2456,7 +2491,7 @@ function aclSimReset() {
     node.divided = true;
     vstRender();
   }
-  
+
   function vstJoin(parentId) {
     var parent = vstNodes.find(function(n){ return n.id === parentId; });
     if (!parent) return;
@@ -2468,21 +2503,21 @@ function aclSimReset() {
     parent.divided = false;
     vstRender();
   }
-  
+
   function vstRender() {
     var tbody = document.getElementById('vst-tbody');
     var tw    = document.getElementById('vst-table-wrap');
     if (!tbody || !tw) return;
     tw.style.display = 'block';
-  
+
     var dividedIds = {};
     vstNodes.forEach(function(n){ if (n.divided) dividedIds[n.id] = true; });
     var leaves = vstNodes.filter(function(n){ return !dividedIds[n.id]; });
     leaves.sort(function(a,b){ return a.net - b.net; });
-  
+
     var root = vstNodes.find(function(n){ return n.parentId === null; });
     var html = '';
-  
+
     leaves.forEach(function(node) {
       var mask  = maskFromP(node.prefix);
       var bc    = (node.net | (~mask>>>0)) >>> 0;
@@ -2495,7 +2530,7 @@ function aclSimReset() {
         : (node.prefix === 31 ? n2ip(node.net)+' – '+n2ip(bc) : 'Host only');
       var color  = vstDepthColors[node.depth % vstDepthColors.length];
       var indent = node.depth * 16;
-  
+
       html += '<tr>'
         + '<td style="white-space:nowrap">'
           + '<span style="display:inline-block;width:'+indent+'px"></span>'
@@ -2516,7 +2551,7 @@ function aclSimReset() {
         + '</td>'
         + '</tr>';
     });
-  
+
     tbody.innerHTML = html;
     var cnt = document.getElementById('vst-count');
     var cov = document.getElementById('vst-covered');
@@ -2527,10 +2562,10 @@ function aclSimReset() {
       cov.textContent = n2ip(root.net)+' – '+n2ip(rb)+' (/'+root.prefix+')';
     }
   }
-  
+
   // ─── PACKET TRACER ───────────────────────────────────────────────────────
   var ptRouterCount = 0;
-  
+
   function ptInit() {
     var cont = document.getElementById('pt-routers');
     if (!cont) return;
@@ -2540,7 +2575,7 @@ function aclSimReset() {
     }
     ptDrawDiagram();
   }
-  
+
   function ptAddRouter(name, gw, nets) {
     var id  = ptRouterCount++;
     var div = document.createElement('div');
@@ -2565,7 +2600,7 @@ function aclSimReset() {
       +'</div>';
     document.getElementById('pt-routers').appendChild(div);
   }
-  
+
   function ptGetRouters() {
     var out = [];
     document.querySelectorAll('[id^="ptr-"]').forEach(function(div) {
@@ -2578,7 +2613,7 @@ function aclSimReset() {
     });
     return out;
   }
-  
+
   function ptFindRouter(ip, routers) {
     for (var i=0; i<routers.length; i++) {
       var r = routers[i];
@@ -2596,7 +2631,7 @@ function aclSimReset() {
     }
     return null;
   }
-  
+
   function ptTrace() {
     var src = (document.getElementById('pt-src')||{value:''}).value.trim();
     var dst = (document.getElementById('pt-dst')||{value:''}).value.trim();
@@ -2610,9 +2645,9 @@ function aclSimReset() {
     var srcInfo  = ptFindRouter(src, routers);
     var dstInfo  = ptFindRouter(dst, routers);
     var steps    = [];
-  
+
     steps.push({ icon:'📤', text:'<strong>Source:</strong> '+src+(srcInfo?' — subnet <strong>'+srcInfo.network+'</strong> on <strong>'+srcInfo.router.name+'</strong>':' — not in any configured subnet') });
-  
+
     if (src === dst) {
       steps.push({ icon:'✅', text:'Source and destination are the same — no forwarding needed' });
     } else if (srcInfo && dstInfo) {
@@ -2637,7 +2672,7 @@ function aclSimReset() {
     } else {
       steps.push({ icon:'⚠️', text:'Destination '+dst+' unknown — forwarded to default gateway (if configured)' });
     }
-  
+
     res.innerHTML = steps.map(function(s,i){
       return '<div style="display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--border);opacity:0;transform:translateY(8px);animation:fadeUp 0.3s ease '+(i*0.09)+'s forwards">'
         +'<span style="font-size:18px;flex-shrink:0;line-height:1.5">'+s.icon+'</span>'
@@ -2645,7 +2680,7 @@ function aclSimReset() {
     }).join('');
     ptDrawDiagram(src, dst, srcInfo, dstInfo);
   }
-  
+
   function ptDrawDiagram(src, dst, srcInfo, dstInfo) {
     var svg = document.getElementById('pt-svg');
     if (!svg) return;
@@ -2684,15 +2719,15 @@ function aclSimReset() {
     });
     svg.innerHTML = out;
   }
-  
+
   loadFromURL();
-  
-  
+
+
   // ─── COURSE ENGINE ────────────────────────────────────────────────────
   function initCourse(which) {
     showTopic(which, 0);
   }
-  
+
   function showTopic(which, idx) {
     // Hide all panels
     document.querySelectorAll('#page-' + which + ' .topic-panel').forEach(p => {
@@ -2715,32 +2750,32 @@ function aclSimReset() {
       if (idx === 4) { tcpStep(0); }
     }
   }
-  
+
   function toggleQA(el) {
     el.classList.toggle('open');
     const ans = el.nextElementSibling;
     if (ans) ans.classList.toggle('open');
   }
-  
+
   function setActiveBtn(btn) {
     const parent = btn.parentElement;
     parent.querySelectorAll('.osi-step-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
   }
-  
+
   // ─── OSI INTERACTIVE DEMO ─────────────────────────────────────────────
   const osiSteps = [
     {
       label: 'L7 Application — Your browser initiates the request',
       text: `<span style="color:var(--blue)">Layer 7 — Application</span>
   Your browser (Chrome/Firefox) needs to fetch http://example.com/index.html
-  
+
   <span style="color:var(--muted)">Action:</span> HTTP protocol builds a GET request message:
   <span style="color:var(--cyan)">GET /index.html HTTP/1.1
   Host: example.com
   User-Agent: Mozilla/5.0
   Accept: text/html</span>
-  
+
   <span style="color:var(--muted)">PDU at this layer:</span> <span style="color:var(--green)">DATA</span>
   No headers added yet — just the raw application data.
   This is passed down to Layer 4 (Transport).`
@@ -2749,7 +2784,7 @@ function aclSimReset() {
       label: 'L4 Transport — TCP segment created',
       text: `<span style="color:var(--green)">Layer 4 — Transport (TCP)</span>
   OS picks an ephemeral source port (e.g., 54321) and targets port 80 (HTTP).
-  
+
   <span style="color:var(--muted)">TCP header added:</span>
   <span style="color:var(--cyan)">Source Port : 54321       (random, >1024)
   Dest Port   : 80          (HTTP service)
@@ -2757,7 +2792,7 @@ function aclSimReset() {
   ACK Number  : 0
   Flags       : PSH + ACK   (push data, acknowledge)
   Window      : 65535       (receive buffer available)</span>
-  
+
   <span style="color:var(--muted)">PDU:</span> <span style="color:var(--green)">SEGMENT</span>  (TCP header + HTTP data)
   Passed down to Layer 3.`
     },
@@ -2766,7 +2801,7 @@ function aclSimReset() {
       text: `<span style="color:var(--cyan)">Layer 3 — Network (IP)</span>
   OS looks up the routing table. example.com resolves to 93.184.216.34.
   Your PC IP is 192.168.1.10. Default gateway: 192.168.1.1.
-  
+
   <span style="color:var(--muted)">IP header added:</span>
   <span style="color:var(--cyan)">Version     : 4          (IPv4)
   IHL         : 5          (20 bytes, no options)
@@ -2776,7 +2811,7 @@ function aclSimReset() {
   Protocol    : 6          (TCP)
   Src IP      : 192.168.1.10
   Dst IP      : 93.184.216.34</span>
-  
+
   <span style="color:var(--muted)">PDU:</span> <span style="color:var(--green)">PACKET</span>  (IP header + TCP segment)
   Passed down to Layer 2.`
     },
@@ -2786,14 +2821,14 @@ function aclSimReset() {
   NIC needs the MAC of the default gateway (192.168.1.1).
   ARP is used if not cached: "Who has 192.168.1.1? Tell 192.168.1.10"
   Gateway replies with its MAC: aa:bb:cc:11:22:33
-  
+
   <span style="color:var(--muted)">Ethernet frame header added:</span>
   <span style="color:var(--cyan)">Dst MAC     : aa:bb:cc:11:22:33  (default gateway)
   Src MAC     : 11:22:33:44:55:66  (your NIC)
   EtherType   : 0x0800             (IPv4 payload)
   [IP Packet as payload]
   FCS/CRC     : 0xA3F20C1B         (error check)</span>
-  
+
   <span style="color:var(--muted)">PDU:</span> <span style="color:var(--green)">FRAME</span>  (Eth header + IP packet + FCS)
   Passed down to Layer 1.`
     },
@@ -2801,7 +2836,7 @@ function aclSimReset() {
       label: 'L1 Physical — Bits on the wire',
       text: `<span style="color:rgba(140,150,180,0.7)">Layer 1 — Physical</span>
   NIC serializes the frame into electrical signals (copper) or light pulses (fiber).
-  
+
   <span style="color:var(--muted)">Frame in binary:</span>
   <span style="color:var(--cyan)">10101010 10101010 10101010 10101010   ← Preamble (sync)
   10101011                               ← SFD (Start Frame Delimiter)
@@ -2810,14 +2845,14 @@ function aclSimReset() {
   10001000 00000000                     ← EtherType 0x0800
   [560 bytes of IP+TCP+HTTP data]
   ... 10100011 11110010 00001100 00011011  ← FCS</span>
-  
+
   <span style="color:var(--muted)">On 1 Gbps Ethernet: this 580B frame takes ~4.6 microseconds to transmit.</span>`
     },
     {
       label: '→ At a Router — What happens at each hop',
       text: `<span style="color:var(--amber)">At the Router (Default Gateway 192.168.1.1)</span>
   The router processes up to Layer 3 ONLY.
-  
+
   <span style="color:var(--muted)">Step by step:</span>
   <span style="color:var(--cyan)">1. NIC receives bits → reconstructs Ethernet frame (L1→L2)
   2. Checks Dst MAC = its own MAC ✓ → accepts frame
@@ -2830,32 +2865,32 @@ function aclSimReset() {
      Src MAC: router's outbound interface MAC
      Dst MAC: ISP router's MAC
   9. Transmits on WAN interface</span>
-  
+
   <span style="color:var(--green)">Key: IP src/dst addresses UNCHANGED. Only L2 MACs change at every hop.</span>`
     },
     {
       label: '→ At Destination — Decapsulation',
       text: `<span style="color:var(--green)">At example.com Server (93.184.216.34)</span>
   Packet arrives after N router hops. Decapsulation happens bottom-up:
-  
+
   <span style="color:var(--cyan)">L1: Bits → frame reconstructed by NIC
   L2: Dst MAC matches server's NIC → accept. Strip Eth header.
   L3: Dst IP 93.184.216.34 = our IP ✓. Protocol=6 (TCP). Strip IP header.
   L4: Dst Port 80 → pass to HTTP listener process. Strip TCP header.
   L7: HTTP request received!
       "GET /index.html HTTP/1.1" → serve the file</span>
-  
+
   <span style="color:var(--muted)">Server builds response:</span>
   <span style="color:var(--cyan)">HTTP/1.1 200 OK
   Content-Type: text/html
   Content-Length: 1256
   [HTML content]</span>
-  
+
   <span style="color:var(--green)">Response travels back the same way in reverse — full encapsulation again.</span>
   <span style="color:var(--muted)">Total round-trip for a typical request: 5–50ms depending on distance.</span>`
     }
   ];
-  
+
   function osiStep(idx) {
     const demo = document.getElementById('osi-demo');
     if (!demo) return;
@@ -2865,18 +2900,18 @@ function aclSimReset() {
     const btns = document.querySelectorAll('#ccna-topic-0 .osi-step-btn');
     btns.forEach((b, i) => b.classList.toggle('active', i === idx));
   }
-  
+
   // ─── ARP INTERACTIVE DEMO ─────────────────────────────────────────────
   const arpSteps = [
     {
       label: 'Step 1: PC needs to send to 192.168.1.1 — checks ARP cache',
       text: `<span style="color:var(--blue)">PC (192.168.1.10) wants to send a packet to 192.168.1.1 (gateway)</span>
-  
+
   <span style="color:var(--muted)">PC checks ARP cache:</span>
   <span style="color:var(--cyan)">arp -a
     Interface: 192.168.1.10
     No entry found for 192.168.1.1 ← cache miss!</span>
-  
+
   <span style="color:var(--muted)">PC cannot send the Ethernet frame without a destination MAC.
   It must use ARP to discover the MAC address.
   ARP Request will be broadcast to all devices on the segment.</span>`
@@ -2884,12 +2919,12 @@ function aclSimReset() {
     {
       label: 'Step 2: ARP Request broadcast — "Who has 192.168.1.1?"',
       text: `<span style="color:var(--amber)">ARP Request — Sent as Ethernet Broadcast</span>
-  
+
   <span style="color:var(--muted)">Ethernet Frame:</span>
   <span style="color:var(--cyan)">Dst MAC   : ff:ff:ff:ff:ff:ff  ← BROADCAST (all devices receive)
   Src MAC   : 11:22:33:44:55:66  ← PC's MAC
   EtherType : 0x0806             ← ARP</span>
-  
+
   <span style="color:var(--muted)">ARP Payload:</span>
   <span style="color:var(--cyan)">HW Type   : 1      (Ethernet)
   Proto Type: 0x0800 (IPv4)
@@ -2898,67 +2933,67 @@ function aclSimReset() {
   Sender IP : 192.168.1.10       ← PC's IP
   Target MAC: 00:00:00:00:00:00  ← unknown (what we want!)
   Target IP : 192.168.1.1        ← who we're asking about</span>
-  
+
   <span style="color:var(--green)">Every device on the segment receives this frame.
   Only 192.168.1.1 will respond.</span>`
     },
     {
       label: 'Step 3: Gateway replies — "192.168.1.1 is at aa:bb:cc:11:22:33"',
       text: `<span style="color:var(--green)">ARP Reply — Unicast from Gateway to PC</span>
-  
+
   <span style="color:var(--muted)">Ethernet Frame:</span>
   <span style="color:var(--cyan)">Dst MAC   : 11:22:33:44:55:66  ← PC's MAC (unicast reply)
   Src MAC   : aa:bb:cc:11:22:33  ← Gateway's MAC
   EtherType : 0x0806             ← ARP</span>
-  
+
   <span style="color:var(--muted)">ARP Payload:</span>
   <span style="color:var(--cyan)">Operation : 2      (Reply)
   Sender MAC: aa:bb:cc:11:22:33  ← Gateway's MAC ← THIS IS THE ANSWER
   Sender IP : 192.168.1.1        ← Gateway's IP
   Target MAC: 11:22:33:44:55:66  ← PC's MAC
   Target IP : 192.168.1.10       ← PC's IP</span>
-  
+
   <span style="color:var(--amber)">Note: ARP Reply is unicast (not broadcast) — only PC receives it.</span>`
     },
     {
       label: 'Step 4: PC updates ARP cache',
       text: `<span style="color:var(--cyan)">PC stores the mapping in its ARP cache</span>
-  
+
   <span style="color:var(--muted)">ARP cache after update:</span>
   <span style="color:var(--cyan)">arp -a
     Interface: 192.168.1.10
     Internet Address    Physical Address    Type
     192.168.1.1         aa-bb-cc-11-22-33   dynamic  ← just learned!
     192.168.1.254       dd-ee-ff-00-11-22   dynamic</span>
-  
+
   <span style="color:var(--muted)">Cache entry lifetime:</span>
   <span style="color:var(--cyan)">Windows: ~2 minutes (refreshes if used)
   Linux  : ~60 seconds (arp_base_reachable_time)
   Cisco  : ~4 hours (ip arp timeout 14400)</span>
-  
+
   <span style="color:var(--green)">No more ARP broadcasts for 192.168.1.1 until cache expires.</span>`
     },
     {
       label: 'Step 5: PC now sends the original Ethernet frame',
       text: `<span style="color:var(--green)">ARP complete — original packet can now be sent!</span>
-  
+
   <span style="color:var(--muted)">The Ethernet frame that was waiting:</span>
   <span style="color:var(--cyan)">Dst MAC   : aa:bb:cc:11:22:33  ← Gateway MAC (from ARP cache)
   Src MAC   : 11:22:33:44:55:66  ← PC's MAC
   EtherType : 0x0800             ← IPv4
   [IP Packet: 192.168.1.10 → 93.184.216.34]
   FCS       : 0xA3F20C1B</span>
-  
+
   <span style="color:var(--muted)">Subsequent packets to same destination:</span>
   <span style="color:var(--cyan)">1. Check ARP cache → hit! ✓
   2. Build frame immediately — no ARP needed
   3. Send directly</span>
-  
+
   <span style="color:var(--amber)">Total ARP overhead for first packet: 2 extra frames (Request + Reply).
   All subsequent packets: 0 overhead until cache expires.</span>`
     }
   ];
-  
+
   function arpStep(idx) {
     const demo = document.getElementById('arp-demo');
     if (!demo) return;
@@ -2968,43 +3003,43 @@ function aclSimReset() {
     const btns = document.querySelectorAll('#ccna-topic-1 .osi-step-btn');
     btns.forEach((b, i) => b.classList.toggle('active', i === idx));
   }
-  
+
   // ─── SWITCH DEMO ──────────────────────────────────────────────────────
   const switchSteps = [
     {
       label: 'Unknown Unicast — switch floods',
       text: `<span style="color:var(--amber)">Frame arrives: Src=AA:BB, Dst=CC:DD</span>
-  
+
   <span style="color:var(--muted)">Switch actions:</span>
   <span style="color:var(--cyan)">1. LEARN: Add AA:BB → Port 1 to MAC table
   2. LOOKUP: Search for CC:DD in MAC table
   3. RESULT: CC:DD NOT FOUND ← Unknown Unicast
   4. ACTION: FLOOD — copy frame out ALL ports except Port 1
-  
+
      Port 1 (source) : ← (no, don't send back)
      Port 2          : → CC:DD frame sent
      Port 3          : → CC:DD frame sent
      Port 4          : → CC:DD frame sent</span>
-  
+
   <span style="color:var(--green)">The real CC:DD device will respond, teaching the switch its port.
   Unknown unicast = temporary; broadcast is always flooded.</span>`
     },
     {
       label: 'MAC Table Learning — how switches learn',
       text: `<span style="color:var(--blue)">MAC Table after several frames:</span>
-  
+
   <span style="color:var(--cyan)">MAC Address        VLAN    Port      Age
   ─────────────────────────────────────────
   aa:bb:cc:11:22:33   1      Gi0/1     45s   ← learned from frame
   11:22:33:44:55:66   1      Gi0/2     12s
   dd:ee:ff:00:11:22   10     Gi0/3     2s
   ff:ff:ff:ff:ff:ff   —      (all)     —     ← broadcast, always flood</span>
-  
+
   <span style="color:var(--muted)">MAC aging timer:</span>
   <span style="color:var(--cyan)">Default: 300 seconds (5 minutes) on Cisco
   If no frame with that src MAC arrives in 300s → entry deleted
   Config: mac address-table aging-time 120</span>
-  
+
   <span style="color:var(--amber)">A switch with a full MAC table will drop new entries (oldest out)
   or flood — this is exploited in MAC flooding attacks.
   Mitigation: port security (switchport port-security maximum 2)</span>`
@@ -3012,42 +3047,42 @@ function aclSimReset() {
     {
       label: 'Known Unicast — forwarded only to correct port',
       text: `<span style="color:var(--green)">Known Unicast — most efficient forwarding</span>
-  
+
   <span style="color:var(--muted)">Frame arrives: Src=AA:BB (Port 1), Dst=DD:EE (in MAC table → Port 3)</span>
   <span style="color:var(--cyan)">1. LEARN: AA:BB → Port 1 (refresh timer)
   2. LOOKUP: DD:EE → found in MAC table → Port 3
   3. ACTION: FORWARD — send ONLY out Port 3
-  
+
      Port 1 (source) : ← blocked (no hairpin)
      Port 2          : ✗ not sent (different dst)
      Port 3          : ✓ FORWARDED ← correct destination
      Port 4          : ✗ not sent</span>
-  
+
   <span style="color:var(--green)">This is why switches reduce collisions vs hubs.
   Each port is a separate collision domain — full duplex possible.</span>`
     },
     {
       label: 'Broadcast — flooded everywhere in the VLAN',
       text: `<span style="color:var(--red)">Broadcast Frame: Dst = ff:ff:ff:ff:ff:ff</span>
-  
+
   <span style="color:var(--muted)">Broadcast frames are ALWAYS flooded — no MAC table lookup needed:</span>
   <span style="color:var(--cyan)">Frame: Src=AA:BB, Dst=FF:FF:FF:FF:FF:FF (ARP Request)
-  
+
   1. LEARN: AA:BB → Port 1
   2. LOOKUP: FF:FF... = broadcast, skip lookup
   3. ACTION: FLOOD to ALL ports in same VLAN except source
-  
+
      Port 1 (source) : ← blocked
      Port 2 (VLAN 1) : → broadcast sent
      Port 3 (VLAN 1) : → broadcast sent
      Port 4 (VLAN 10): ✗ different VLAN — NOT sent</span>
-  
+
   <span style="color:var(--amber)">This is why VLANs are valuable — they contain broadcast domains.
   A broadcast storm = infinite looping broadcasts = network failure.
   STP prevents loops; storm-control limits broadcast rate.</span>`
     }
   ];
-  
+
   function switchStep(idx) {
     const demo = document.getElementById('switch-demo');
     if (!demo) return;
@@ -3057,14 +3092,14 @@ function aclSimReset() {
     const btns = document.querySelectorAll('#ccna-topic-2 .osi-step-btn');
     btns.forEach((b, i) => b.classList.toggle('active', i === idx));
   }
-  
+
   // ─── TCP DEMO ─────────────────────────────────────────────────────────
   const tcpSteps = [
     {
       label: 'Step 1: SYN — Client initiates connection',
       text: `<span style="color:var(--blue)">Client → Server: SYN</span>
   Client wants to connect to 93.184.216.34:80
-  
+
   <span style="color:var(--cyan)">TCP Segment:
     Src Port : 54321        ← random ephemeral
     Dst Port : 80           ← HTTP
@@ -3072,7 +3107,7 @@ function aclSimReset() {
     ACK Num  : 0            ← not yet acknowledged anything
     Flags    : SYN=1        ← only SYN set
     Window   : 65535        ← receive buffer size</span>
-  
+
   <span style="color:var(--muted)">Client enters SYN_SENT state. ISN is random (security — prevents spoofing).
   Server receives SYN, checks if port 80 is listening...
   If yes → responds with SYN-ACK. If no → RST.</span>`
@@ -3081,7 +3116,7 @@ function aclSimReset() {
       label: 'Step 2: SYN-ACK — Server accepts and synchronizes',
       text: `<span style="color:var(--green)">Server → Client: SYN-ACK</span>
   Server acknowledges client's SYN and sends its own SYN.
-  
+
   <span style="color:var(--cyan)">TCP Segment:
     Src Port : 80           ← server
     Dst Port : 54321        ← back to client
@@ -3089,7 +3124,7 @@ function aclSimReset() {
     ACK Num  : 1001         ← Client ISN + 1 (1000+1) ← "got your SYN"
     Flags    : SYN=1, ACK=1 ← both set
     Window   : 28960        ← server's receive buffer</span>
-  
+
   <span style="color:var(--muted)">Server enters SYN_RECEIVED state.
   Client must now send ACK to complete the handshake.
   After this the server allocates connection resources (TCB).</span>`
@@ -3097,7 +3132,7 @@ function aclSimReset() {
     {
       label: 'Step 3: ACK — Client completes handshake',
       text: `<span style="color:var(--green)">Client → Server: ACK — Connection ESTABLISHED ✓</span>
-  
+
   <span style="color:var(--cyan)">TCP Segment:
     Src Port : 54321
     Dst Port : 80
@@ -3105,17 +3140,17 @@ function aclSimReset() {
     ACK Num  : 5001         ← Server ISN + 1 (5000+1) ← "got your SYN"
     Flags    : ACK=1        ← only ACK
     Window   : 65535</span>
-  
+
   <span style="color:var(--green)">Both sides now in ESTABLISHED state.
   Data transfer can begin immediately after this.
   Total overhead: 3 packets, ~1.5 × RTT latency before first data byte.</span>
-  
+
   <span style="color:var(--muted)">TCP Fast Open (TFO) can send data in the SYN itself on repeat connections.</span>`
     },
     {
       label: 'Data Transfer — Reliable, ordered delivery',
       text: `<span style="color:var(--cyan)">Data Transfer Phase</span>
-  
+
   <span style="color:var(--muted)">Client sends HTTP GET (cumulative ACK example):</span>
   <span style="color:var(--cyan)">Client→Server: Seq=1001, Len=200  [HTTP GET request]
   Server→Client: ACK=1201           [ACKs all 200 bytes]
@@ -3124,7 +3159,7 @@ function aclSimReset() {
   Server→Client: Seq=6401, Len=1400 [HTTP Response part 2]
   Server→Client: Seq=7801, Len=1400 [HTTP Response part 3]
   Client→Server: ACK=9201           [ACKs parts 2 and 3 together ← delayed ACK]</span>
-  
+
   <span style="color:var(--muted)">Sliding Window — how throughput scales:</span>
   <span style="color:var(--cyan)">Window=65535 → can have 65535 unACKed bytes in flight
   Throughput = Window / RTT = 65535 / 0.05s = ~10 Mbps
@@ -3133,26 +3168,26 @@ function aclSimReset() {
     {
       label: 'FIN-ACK — Connection teardown (4-way)',
       text: `<span style="color:var(--pink)">Connection Close — 4-Way FIN Handshake</span>
-  
+
   <span style="color:var(--cyan)">Client→Server: FIN, Seq=1201    ← "I'm done sending"
   Server→Client: ACK, Ack=1202    ← "Got your FIN"
   Server→Client: FIN, Seq=6801    ← "I'm done too"
   Client→Server: ACK, Ack=6802    ← "Got your FIN"</span>
-  
+
   <span style="color:var(--muted)">States after FIN:</span>
   <span style="color:var(--cyan)">Client: FIN_WAIT_1 → FIN_WAIT_2 → TIME_WAIT → CLOSED
   Server: CLOSE_WAIT → LAST_ACK → CLOSED</span>
-  
+
   <span style="color:var(--amber)">TIME_WAIT (2×MSL = ~60-120s):
   Ensures the final ACK is delivered. Prevents old duplicate
   segments from a closed connection being mistaken as new data.
   MSL = Maximum Segment Lifetime (typically 30-60 seconds)</span>
-  
+
   <span style="color:var(--muted)">RST (Reset): Immediate close — no graceful teardown.
   Used for: refused connections, crashed processes, firewall resets.</span>`
     }
   ];
-  
+
   function tcpStep(idx) {
     const demo = document.getElementById('tcp-demo');
     if (!demo) return;
@@ -3162,10 +3197,10 @@ function aclSimReset() {
     const btns = document.querySelectorAll('#ccna-topic-4 .osi-step-btn');
     btns.forEach((b, i) => b.classList.toggle('active', i === idx));
   }
-  
-  
+
+
   // ══════════════════════════════════════════
-  
+
   // ══════════════════════════════════════════════════════════
   // ═══════════════════════════════════════════════════════════
   // BGP PATH SELECTOR  v3
@@ -3174,7 +3209,7 @@ function aclSimReset() {
   var BGP_COLORS  = ['#3b82f6','#f59e0b','#22c55e','#e879f9'];
   var BGP_BG      = ['rgba(59,130,246,0.12)','rgba(245,158,11,0.12)','rgba(34,197,94,0.12)','rgba(232,121,249,0.12)'];
   var BGP_LETTERS = ['A','B','C','D'];
-  
+
   var BGP_ATTRS = [
     {id:'wt',  name:'Weight',       sym:'①', higher:true,  max:65535,   tip:'<b>Cisco-only. Local router only — never advertised anywhere.</b> Highest wins. Set via: <code>neighbor x weight 200</code> or route-map. Use to prefer a path on THIS router without affecting the rest of the AS.',                                                            ios:function(v,n){ var l=[]; for(var i=0;i<n;i++) if(v[i][0]!==100) l.push('neighbor 192.0.2.'+(i+1)+' weight '+v[i][0]); return l.length?l:['! Weight is 100 (default) for all paths']; }},
     {id:'lp',  name:'Local Pref',   sym:'②', higher:true,  max:65535,   tip:'<b>Shared within the entire AS via iBGP.</b> Highest wins. Default = 100. Set on eBGP ingress. Allows ALL routers in your AS to consistently use the same exit. <code>route-map SET-LP ; set local-preference 200</code>',                                                       ios:function(v,n){ var l=['route-map SET-LP permit 10']; for(var i=0;i<n;i++) if(v[i][1]!==100) l.push(' set local-preference '+v[i][1]); l.push('neighbor 192.0.2.1 route-map SET-LP in'); return l; }},
@@ -3186,7 +3221,7 @@ function aclSimReset() {
     {id:'ig',  name:'IGP metric',   sym:'⑧', higher:false, max:65535,   tip:'<b>Lowest IGP cost to reach the BGP next-hop wins.</b> Tune with interface cost: <code>ip ospf cost 5</code>. This determines which ASBR the local router uses to exit the AS when multiple equal BGP paths exist.',                                                               ios:function(){ return ['interface GigabitEthernet0/0',' ip ospf cost 5  ! lowers IGP metric to this NH']; }},
     {id:'ri',  name:'Router ID',    sym:'⑩', higher:false, max:99,      tip:'<b>Lowest BGP Router ID wins.</b> Last real tiebreaker (before neighbor IP). Rarely deciding in production. Set: <code>bgp router-id 1.1.1.1</code>. Better to control earlier attributes.',                                                                                      ios:function(){ return ['bgp router-id 1.1.1.1  ! set explicitly']; }}
   ];
-  
+
   // Default values [A,B,C,D] for each attr
   var BGP_DEFAULTS = [
     [100,100,100,100], // weight
@@ -3199,16 +3234,16 @@ function aclSimReset() {
     [10,20,10,20],     // igp
     [1,2,3,4]          // rid
   ];
-  
+
   var bgpDeepIdx = -1;
-  
+
   function bgpSetPaths(n, btn) {
     BGP_N = n;
     document.querySelectorAll('.tool-pill[id^="bgp-m"]').forEach(function(b){ b.classList.remove('active'); });
     btn.classList.add('active');
     bgpBuild();
   }
-  
+
   function bgpBuild() {
     var colW = Math.floor(100 / (BGP_N + 1));
     // Header
@@ -3219,7 +3254,7 @@ function aclSimReset() {
     }
     hdr += '</div>';
     document.getElementById('bgp-col-hdr').innerHTML = hdr;
-  
+
     // Rows
     var rows = '';
     BGP_ATTRS.forEach(function(attr, ai) {
@@ -3237,7 +3272,7 @@ function aclSimReset() {
     document.getElementById('bgp-deep').style.display = 'none';
     bgpCalcAll();
   }
-  
+
   function bgpGetVals() {
     var vals = [];
     for (var i = 0; i < BGP_N; i++) {
@@ -3250,7 +3285,7 @@ function aclSimReset() {
     }
     return vals;
   }
-  
+
   function bgpCalcAll() {
     var vals = bgpGetVals();
     var live = vals.map(function(_, i){ return i; });
@@ -3266,17 +3301,17 @@ function aclSimReset() {
     });
     var allTie = live.length === vals.length;
     var winnerIdx = live[0];
-  
+
     // ── DECISION RESULT panel ──
     var drPanel = document.getElementById('bgp-decision-result');
     var winColor = BGP_COLORS[winnerIdx] || '#22c55e';
     var deciding = steps.find(function(s){ return s.status === 'decided'; });
     drPanel.style.background = allTie ? 'rgba(34,197,94,0.07)' : BGP_BG[winnerIdx] || BGP_BG[0];
     drPanel.style.borderColor = allTie ? 'rgba(34,197,94,0.4)' : (winColor + '55');
-  
+
     document.getElementById('bgp-winner-name').textContent = allTie ? 'ECMP' : 'Path ' + BGP_LETTERS[winnerIdx];
     document.getElementById('bgp-winner-name').style.color = allTie ? '#22c55e' : winColor;
-  
+
     var reasonHtml = '';
     if (allTie) {
       reasonHtml = '<span style="color:#22c55e;font-weight:700">All paths equal</span><br>All ' + BGP_N + ' paths are eligible for ECMP. Use <code>bgp maximum-paths ' + BGP_N + '</code> to enable load balancing.';
@@ -3286,7 +3321,7 @@ function aclSimReset() {
       reasonHtml += '<span style="color:var(--muted)">Steps ' + (steps.indexOf(deciding)+2) + '–' + steps.length + ' skipped (not needed)</span>';
     }
     document.getElementById('bgp-winner-reason').innerHTML = reasonHtml;
-  
+
     // Path chips
     var chips = '';
     for (var i = 0; i < BGP_N; i++) {
@@ -3295,7 +3330,7 @@ function aclSimReset() {
       chips += (isW ? '✓ ' : '✗ ') + 'Path ' + BGP_LETTERS[i] + '</div>';
     }
     document.getElementById('bgp-winner-chips').innerHTML = chips;
-  
+
     // Per-path summary cards
     var summaryHtml = 'grid-template-columns:repeat(' + BGP_N + ',1fr)';
     document.getElementById('bgp-path-summary').style.gridTemplateColumns = 'repeat(' + BGP_N + ',1fr)';
@@ -3311,7 +3346,7 @@ function aclSimReset() {
       summaryCards += '</div>';
     }
     document.getElementById('bgp-path-summary').innerHTML = summaryCards;
-  
+
     // Step rows — detailed decision walkthrough
     var stepsHtml = '';
     var foundDecision = false;
@@ -3321,12 +3356,12 @@ function aclSimReset() {
       var isSkip    = s.status === 'skip';
       if (isSkip) return; // hide skipped (already decided)
       if (foundDecision) return; // stop after first winner
-  
+
       // Build per-path values string
       var pathVals = s.live.map(function(ri) {
         return '<span style="color:' + BGP_COLORS[ri] + ';font-weight:700">' + BGP_LETTERS[ri] + '=' + s.vals[ri][s.ai] + '</span>';
       }).join('<span style="color:var(--muted2)">  </span>');
-  
+
       // Outcome badge
       var outcome, outcomeCol;
       if (isTie) {
@@ -3339,24 +3374,24 @@ function aclSimReset() {
         outcomeCol = wCol;
         foundDecision = true;
       }
-  
+
       // Explanation text — strip HTML tags from tip for plain text
       var explanation = s.attr.tip.replace(/<[^>]+>/g, '').replace(/&gt;/g,'>').replace(/&lt;/g,'<').replace(/&amp;/g,'&');
-  
+
       stepsHtml += '<div class="bgp-step-row' + (isDecided?' decided':'') + '" data-onclick="bgpDeep(' + si + ',' + JSON.stringify(s.ai) + ')" style="flex-direction:column;align-items:stretch;padding:12px 14px;gap:0">';
-  
+
       // Top row: step number + name + per-path values + outcome
       stepsHtml += '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">';
       stepsHtml += '<span style="font-family:var(--mono);font-size:13px;font-weight:700;color:var(--text)">' + s.attr.sym + ' ' + s.attr.name + '</span>';
       stepsHtml += '<span style="font-family:var(--mono);font-size:12px">' + pathVals + '</span>';
       stepsHtml += '<span style="font-family:var(--mono);font-size:11px;font-weight:700;color:' + outcomeCol + ';margin-left:auto;white-space:nowrap">→ ' + outcome + '</span>';
       stepsHtml += '</div>';
-  
+
       // Explanation text below
       stepsHtml += '<div style="font-family:var(--mono);font-size:10px;color:var(--muted2);line-height:1.7;margin-top:7px;padding-top:7px;border-top:1px solid var(--border)">' + explanation + '</div>';
       stepsHtml += '</div>';
     });
-  
+
     // Trophy banner at the bottom
     if (!allTie) {
       stepsHtml += '<div style="margin-top:10px;background:' + (BGP_BG[winnerIdx]||'rgba(34,197,94,0.1)') + ';border:2px solid ' + (BGP_COLORS[winnerIdx]||'#22c55e') + '55;border-radius:12px;padding:14px 18px;display:flex;align-items:center;gap:14px">';
@@ -3374,14 +3409,14 @@ function aclSimReset() {
       stepsHtml += '<div style="font-family:var(--mono);font-size:12px;font-weight:700;color:#22c55e">ECMP — All ' + BGP_N + ' paths are equal<br><span style="font-weight:400;font-size:10px;color:var(--muted2)">Use bgp maximum-paths ' + BGP_N + ' to enable load balancing.</span></div>';
       stepsHtml += '</div>';
     }
-  
+
     document.getElementById('bgp-step-list').innerHTML = stepsHtml;
-  
+
     // Bars
     bgpBars(vals);
     bgpIOS(vals, steps);
   }
-  
+
   function bgpDeep(si, ai) {
     var panel = document.getElementById('bgp-deep');
     if (bgpDeepIdx === si) { panel.style.display = 'none'; bgpDeepIdx = -1; return; }
@@ -3395,7 +3430,7 @@ function aclSimReset() {
       '<div style="font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:6px">Cisco IOS commands for this attribute</div>' +
       '<div class="bgp-ios-box">' + iosLines.join('\n') + '</div>';
   }
-  
+
   function bgpBars(vals) {
     var html = '';
     BGP_ATTRS.forEach(function(attr, ai) {
@@ -3416,7 +3451,7 @@ function aclSimReset() {
     });
     document.getElementById('bgp-bars').innerHTML = html;
   }
-  
+
   function bgpIOS(vals, steps) {
     var decided = steps.find(function(s){ return s.status === 'decided'; });
     if (!decided) { document.getElementById('bgp-ios').textContent = '! All paths equal — consider bgp maximum-paths ' + BGP_N; return; }
@@ -3424,7 +3459,7 @@ function aclSimReset() {
     var lines = attr.ios ? attr.ios(vals, BGP_N) : [];
     document.getElementById('bgp-ios').textContent = lines.join('\n');
   }
-  
+
   function bgpPreset(name) {
     if (!name) return;
     var presets = {
@@ -3445,11 +3480,11 @@ function aclSimReset() {
     }
     bgpCalcAll();
   }
-  
+
   // Init
   bgpBuild();
-  
-  
+
+
   // ═══════════════════════════════════════════════════════════
   // PROTOCOL SIMULATOR  v3
   // ═══════════════════════════════════════════════════════════
@@ -3463,7 +3498,7 @@ function aclSimReset() {
     speed: 900,
     log: []
   };
-  
+
   var SPR_PROTOS = {
     ospf: {
       name:'OSPF Neighbor',
@@ -3541,7 +3576,7 @@ function aclSimReset() {
         {id:'deadtimer',label:'✗ Neighbor dead — flap',      steps:['hello','bidir','adj','dbd','lsreq','sync','dead','hello','bidir']}
       ]
     },
-  
+
     bgp: {
       name:'BGP Session',
       context:'BGP uses a 6-state FSM over TCP port 179. Pre-TCP: IDLE/CONNECT/ACTIVE. Negotiation: OPENSENT/OPENCONFIRM. Operational: ESTABLISHED.',
@@ -3617,7 +3652,7 @@ function aclSimReset() {
         {id:'updates',   label:'✓ Active session with updates', steps:['start','tcp-ok','open-rcvd','ka','update','update']}
       ]
     },
-  
+
     isis: {
       name:'IS-IS Adjacency',
       context:'IS-IS runs directly on Layer 2 (not over IP). Simpler than OSPF — 3 states only. L1 neighbors must share area; L2 can cross areas.',
@@ -3666,14 +3701,14 @@ function aclSimReset() {
       ]
     }
   };
-  
+
   function sprSwitch(proto, btn) {
     document.querySelectorAll('.tool-pill[id^="spr-"]').forEach(function(b){ b.classList.remove('active'); });
     btn.classList.add('active');
     SPR.proto = proto;
     sprReset();
   }
-  
+
   function sprReset() {
     var p = SPR_PROTOS[SPR.proto];
     SPR.state = p.init;
@@ -3693,7 +3728,7 @@ function aclSimReset() {
     p.scenarios.forEach(function(s){ sel.innerHTML += '<option value="'+s.id+'">'+s.label+'</option>'; });
     sprRenderAll();
   }
-  
+
   function sprLoadScenario(id) {
     var p = SPR_PROTOS[SPR.proto];
     var s = p.scenarios.find(function(x){ return x.id === id; });
@@ -3710,7 +3745,7 @@ function aclSimReset() {
     sprRenderAll();
     document.getElementById('spr-scen-sel').value = '';
   }
-  
+
   function sprBuildTimeline() {
     var p = SPR_PROTOS[SPR.proto];
     var html = '';
@@ -3727,7 +3762,7 @@ function aclSimReset() {
     document.getElementById('spr-timeline').innerHTML = html || '<div style="font-family:var(--mono);font-size:11px;color:var(--muted)">No scenario loaded</div>';
     document.getElementById('spr-progress').textContent = Math.max(0,SPR.scenIdx+1) + '/' + SPR.scenario.length;
   }
-  
+
   function sprJumpTo(idx, fromPlay) {
     var p = SPR_PROTOS[SPR.proto];
     if (!fromPlay) {
@@ -3751,7 +3786,7 @@ function aclSimReset() {
     sprShowPacket(SPR.scenario[idx]);
     sprRenderAll();
   }
-  
+
   function sprStep(dir) {
     var targetIdx = SPR.scenIdx + dir;
     if (SPR.scenario.length === 0) {
@@ -3761,7 +3796,7 @@ function aclSimReset() {
     if (targetIdx < 0 || targetIdx >= SPR.scenario.length) return;
     sprJumpTo(targetIdx);
   }
-  
+
   function sprTogglePlay() {
     if (SPR.scenario.length === 0) return;
     // If at end, restart from beginning
@@ -3776,7 +3811,7 @@ function aclSimReset() {
     document.getElementById('spr-play').innerHTML = SPR.playing ? '&#9646;&#9646;' : '&#9654;';
     if (SPR.playing) sprPlayNext();
   }
-  
+
   function sprPlayNext() {
     if (!SPR.playing) return;
     var nextIdx = SPR.scenIdx + 1;
@@ -3788,13 +3823,13 @@ function aclSimReset() {
     sprJumpTo(nextIdx, true);
     SPR.playTimer = setTimeout(sprPlayNext, SPR.speed);
   }
-  
+
   function sprUpdateSpeed() {
     var v = parseInt(document.getElementById('spr-speed').value);
     SPR.speed = v;
     document.getElementById('spr-speed-lbl').textContent = (v/1000).toFixed(1)+'s';
   }
-  
+
   function sprFireManual(evtId) {
     var p = SPR_PROTOS[SPR.proto];
     var trans = p.trans[SPR.state];
@@ -3809,7 +3844,7 @@ function aclSimReset() {
     }
     sprRenderAll();
   }
-  
+
   function sprShowPacket(evtId) {
     var p = SPR_PROTOS[SPR.proto];
     var pkt = p.packets ? p.packets[evtId] : null;
@@ -3823,12 +3858,12 @@ function aclSimReset() {
     });
     document.getElementById('spr-pkt-content').innerHTML = html;
   }
-  
+
   function sprRenderAll() {
     var p = SPR_PROTOS[SPR.proto];
     var state = SPR.state || p.init;
     var si = p.states[state] || {};
-  
+
     // State badge
     var badge = document.getElementById('spr-state-badge');
     badge.textContent = state;
@@ -3836,10 +3871,10 @@ function aclSimReset() {
     badge.style.background = si.bg || 'var(--bg3)';
     badge.style.borderColor = (si.color || 'transparent') + '55';
     document.getElementById('spr-state-desc').textContent = si.desc || '';
-  
+
     // Timeline
     sprBuildTimeline();
-  
+
     // Event buttons
     var trans = p.trans[state] || {};
     var evHtml = '';
@@ -3851,26 +3886,26 @@ function aclSimReset() {
       evHtml += '</button>';
     });
     document.getElementById('spr-evt-btns').innerHTML = evHtml;
-  
+
     // Trouble
     var tr = p.trouble ? (p.trouble[state] || []) : [];
     document.getElementById('spr-trouble').innerHTML = tr.map(function(t){ return '<div style="padding:2px 0;border-bottom:1px solid var(--border)">• '+t+'</div>'; }).join('') || '—';
-  
+
     // Commands
     var cmds = p.cmds ? (p.cmds[state] || []) : [];
     document.getElementById('spr-cmds').innerHTML = cmds.map(function(c){ return '<div>'+c+'</div>'; }).join('') || '—';
-  
+
     // Log
     var logHtml = SPR.log.slice(0,30).map(function(entry){
       if (!entry.to) return '<div class="sim-log-entry"><span style="color:var(--muted2)">'+entry.t+'</span> <span style="color:var(--red)">✗ '+entry.evt+' invalid in '+entry.from+'</span></div>';
       return '<div class="sim-log-entry"><span style="color:var(--muted2)">'+entry.t+'</span> <span style="color:var(--amber)">'+entry.from+'</span> <span style="color:var(--muted)">→['+entry.evt+']→</span> <span style="color:var(--green)">'+entry.to+'</span></div>';
     }).join('');
     document.getElementById('spr-log').innerHTML = logHtml || '<div style="font-family:var(--mono);font-size:11px;color:var(--muted)">No events yet</div>';
-  
+
     // SVG diagram
     sprDrawSVG(p, state);
   }
-  
+
   function sprDrawSVG(p, activeState) {
     var svg = document.getElementById('spr-svg');
     if (!svg || !p.layout) return;
@@ -3878,7 +3913,7 @@ function aclSimReset() {
     var defs = '<defs><marker id="am" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M2 2L8 5L2 8" fill="none" stroke="context-stroke" stroke-width="1.5" stroke-linecap="round"/></marker></defs>';
     var edgesHtml = '';
     var nodesHtml = '';
-  
+
     (p.edges || []).forEach(function(e) {
       var from = p.layout[e.f], to = p.layout[e.t];
       if (!from || !to) return;
@@ -3899,7 +3934,7 @@ function aclSimReset() {
         edgesHtml += '<text x="'+mx+'" y="'+(my-5)+'" text-anchor="middle" font-family="var(--mono)" font-size="8" fill="'+color+'">'+e.lb+'</text>';
       }
     });
-  
+
     Object.keys(p.layout).forEach(function(sName) {
       var pos = p.layout[sName];
       var si = p.states[sName] || {};
@@ -3923,14 +3958,14 @@ function aclSimReset() {
       }
       nodesHtml += '</g>';
     });
-  
+
     svg.innerHTML = defs + edgesHtml + nodesHtml;
   }
-  
+
   // init both tools
   sprReset();
-  
-  
+
+
   // FLASHCARD ENGINE
   // ══════════════════════════════════════════
   var fcDecks = {
@@ -3970,7 +4005,7 @@ function aclSimReset() {
   var fcCorrect = 0;
   var fcWrong = 0;
   var fcFlipped = false;
-  
+
   function fcDeck(which) {
     fcCurrent = JSON.parse(JSON.stringify(fcDecks[which] || []));
     fcIndex = 0; fcCorrect = 0; fcWrong = 0; fcFlipped = false;
@@ -4024,7 +4059,7 @@ function aclSimReset() {
     var total = fcCorrect + fcWrong;
     document.getElementById('fc-pct').textContent = total ? Math.round(fcCorrect/total*100) + '%' : '0%';
   }
-  
+
   // ══════════════════════════════════════════
   // PACKET DECODER (WIRESHARK)
   // ══════════════════════════════════════════
@@ -4059,13 +4094,13 @@ function aclSimReset() {
     function ip(val){ return val.join('.'); }
     function dec(val){ var n=0; val.forEach(function(b){ n=(n<<8)|b; }); return n>>>0; }
     function str(val){ return val.map(function(b){ return String.fromCharCode(b); }).join(''); }
-  
+
     out.push('<div style="color:var(--amber);font-weight:700;padding:6px 0;font-size:11px;text-transform:uppercase;letter-spacing:1px">— Ethernet II Header (14 bytes) —</div>');
     field('Destination MAC', 0, 6, hex2, 'var(--amber)');
     field('Source MAC', 6, 6, hex2, 'var(--amber)');
     var ethertype = (bytes[12]<<8)|bytes[13];
     field('EtherType', 12, 2, function(){ return '0x' + ethertype.toString(16).toUpperCase() + ' (' + ({0x0800:'IPv4',0x0806:'ARP',0x86DD:'IPv6',0x8100:'802.1Q VLAN',0x8847:'MPLS unicast'}[ethertype]||'Unknown') + ')'; }, 'var(--pink)');
-  
+
     if (ethertype === 0x0806 && bytes.length >= 28) {
       out.push('<div style="color:var(--cyan);font-weight:700;padding:6px 0;font-size:11px;text-transform:uppercase;letter-spacing:1px">— ARP Header (28 bytes) —</div>');
       field('Hardware Type', 14, 2, function(val){ return dec(val)===1?'Ethernet (1)':'Type '+dec(val); }, 'var(--blue)');
@@ -4150,13 +4185,13 @@ function aclSimReset() {
     document.getElementById('ws-byte-map').innerHTML = html;
     document.getElementById('ws-raw-view').style.display = '';
   }
-  
-  
-  
+
+
+
   // ═══════════════════════════════════════════════════════════
   // OSPF TOPOLOGY CANVAS
   // ═══════════════════════════════════════════════════════════
-  
+
   // ═══════════════════════════════════════════════════════════
   // OSPF TOPOLOGY CANVAS — Full Network Lab
   // ═══════════════════════════════════════════════════════════
@@ -4169,10 +4204,10 @@ function aclSimReset() {
     spfAnim:{running:false,step:0,timer:null,steps:[]},
     areaColors:{'0':'#5b9cf6','1':'#4ade80','2':'#fbbf24','3':'#f472b6','4':'#38d9c0','5':'#a78bfa'}
   };
-  
+
   var OC_NODE_COLORS = {IR:'#3b82f6',ABR:'#f59e0b',ASBR:'#ef4444',DR:'#8b5cf6'};
   var OC_TYPE_LABELS = {IR:'IR',ABR:'ABR',ASBR:'ASBR',DR:'DR'};
-  
+
   function ospfCanvasInit() {
     var wrap = document.getElementById('oc-canvas-wrap');
     var canvas = document.getElementById('oc-canvas');
@@ -4191,7 +4226,7 @@ function aclSimReset() {
     canvas.addEventListener('contextmenu', function(e){ e.preventDefault(); ocContextMenu(e); });
     ocUpdateRight();
   }
-  
+
   function ocSetTool(t, btn) {
     OC.tool = t; OC.linkStart = null;
     document.querySelectorAll('.tool-pill[id^="oc-tool"]').forEach(b=>b.classList.remove('active'));
@@ -4205,7 +4240,7 @@ function aclSimReset() {
     };
     document.getElementById('oc-hint').textContent = hints[t]||'';
   }
-  
+
   function ocRightTab(tab, btn) {
     OC.activeTab = tab;
     ['routes','lsdb','config','log'].forEach(function(t){
@@ -4214,7 +4249,7 @@ function aclSimReset() {
     });
     ocUpdateRight();
   }
-  
+
   function ocNodeAt(x,y){ return OC.nodes.find(n=>Math.hypot(n.x-x,n.y-y)<24); }
   function ocLinkNear(x,y){
     return OC.links.find(function(l){
@@ -4226,7 +4261,7 @@ function aclSimReset() {
       return Math.hypot(x-(a.x+t*dx),y-(a.y+t*dy))<12;
     });
   }
-  
+
   function ocMouseDown(e){
     var r=OC.canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
     if(OC.tool==='router'){
@@ -4270,12 +4305,12 @@ function aclSimReset() {
       }
     }
   }
-  
+
   function ocDefaultCost(a,b){
     // Default cost based on distance heuristic (100Mbps = cost 1)
     return 1;
   }
-  
+
   function ocAutoSetABR(){
     OC.nodes.forEach(function(n){
       if(n.type==='IR'||n.type==='ABR'){
@@ -4290,7 +4325,7 @@ function aclSimReset() {
       }
     });
   }
-  
+
   function ocMouseMove(e){
     if(OC.dragging&&OC.tool==='select'){
       var r=OC.canvas.getBoundingClientRect();
@@ -4299,9 +4334,9 @@ function aclSimReset() {
       ocUpdateRight(); ocDraw();
     }
   }
-  
+
   function ocMouseUp(){ OC.dragging=null; }
-  
+
   function ocDblClick(e){
     var r=OC.canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
     var nd=ocNodeAt(x,y);
@@ -4319,13 +4354,13 @@ function aclSimReset() {
       ocUpdateRight(); ocDraw();
     }
   }
-  
+
   function ocContextMenu(e){
     var r=OC.canvas.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
     var nd=ocNodeAt(x,y);
     if(nd){ OC.nodes.splice(OC.nodes.indexOf(nd),1); OC.links=OC.links.filter(l=>l.a!==nd.id&&l.b!==nd.id); ocAutoSetABR(); ocUpdateRight(); ocDraw(); }
   }
-  
+
   function ocUpdateSelPanel(){
     var ri=document.getElementById('oc-router-ctrl'), ci=document.getElementById('oc-cost-ctrl');
     var si=document.getElementById('oc-selected-info');
@@ -4345,23 +4380,23 @@ function aclSimReset() {
       ri.style.display='none'; ci.style.display='none';
     }
   }
-  
+
   function ocUpdateRID(v){ if(OC.selNode){ OC.selNode.rid=v||OC.selNode.rid; ocUpdateRight(); ocDraw(); } }
   function ocUpdateArea(v){ if(OC.selNode){ OC.selNode.area=v||'0'; ocAutoSetABR(); ocUpdateRight(); ocDraw(); } }
   function ocUpdateRType(v){ if(OC.selNode){ OC.selNode.type=v; ocUpdateRight(); ocDraw(); } }
   function ocUpdateCost(v){ if(OC.selLink){ OC.selLink.cost=parseInt(v)||1; ocUpdateRight(); ocDraw(); } }
-  
+
   // ─── DRAW ─────────────────────────────────────────────────
   function ocDraw(){
     var ctx=OC.ctx; if(!ctx) return;
     ctx.clearRect(0,0,OC.W,OC.H);
-  
+
     // Grid dots
     ctx.fillStyle='rgba(100,160,255,0.04)';
     for(var gx=20;gx<OC.W;gx+=30) for(var gy=20;gy<OC.H;gy+=30){
       ctx.beginPath(); ctx.arc(gx,gy,1.2,0,Math.PI*2); ctx.fill();
     }
-  
+
     // Area background zones
     var areaNodeMap={};
     OC.nodes.forEach(function(n){ var a=n.area||'0'; if(!areaNodeMap[a]) areaNodeMap[a]=[]; areaNodeMap[a].push(n); });
@@ -4393,14 +4428,14 @@ function aclSimReset() {
         ctx.restore();
       }
     });
-  
+
     // SPF animation highlight
     var spfVisited={}, spfEdges={};
     if(OC.spfAnim.running && OC.spfAnim.steps.length){
       var curStep=OC.spfAnim.steps[Math.min(OC.spfAnim.step,OC.spfAnim.steps.length-1)];
       if(curStep){ (curStep.visited||[]).forEach(function(id){spfVisited[id]=true;}); (curStep.edges||[]).forEach(function(e){spfEdges[e]=true;}); }
     }
-  
+
     // Links
     OC.links.forEach(function(l){
       var a=OC.nodes.find(n=>n.id===l.a), b=OC.nodes.find(n=>n.id===l.b);
@@ -4427,13 +4462,13 @@ function aclSimReset() {
       }
       ctx.restore();
     });
-  
+
     // Link-start indicator
     if(OC.linkStart){
       ctx.save(); ctx.beginPath(); ctx.arc(OC.linkStart.x,OC.linkStart.y,30,0,Math.PI*2);
       ctx.strokeStyle='rgba(255,255,255,0.4)'; ctx.lineWidth=2; ctx.setLineDash([4,3]); ctx.stroke(); ctx.setLineDash([]); ctx.restore();
     }
-  
+
     // Nodes
     OC.nodes.forEach(function(n){
       var isSel=OC.selNode&&OC.selNode.id===n.id;
@@ -4441,7 +4476,7 @@ function aclSimReset() {
       var isLinkStart=OC.linkStart&&OC.linkStart.id===n.id;
       var baseCol=OC_NODE_COLORS[n.type]||'#3b82f6';
       var aCol=OC.areaColors[n.area||'0']||'#5b9cf6';
-  
+
       ctx.save();
       // Glow ring
       if(isSel||isVisited||isLinkStart){
@@ -4477,7 +4512,7 @@ function aclSimReset() {
       ctx.fillText(OC_TYPE_LABELS[n.type]||'IR',n.x,n.y+7);
       ctx.restore();
     });
-  
+
     // Area legend
     var legend='';
     var areas=Object.keys(areaNodeMap);
@@ -4489,7 +4524,7 @@ function aclSimReset() {
     var el=document.getElementById('oc-area-legend');
     if(el) el.innerHTML=legend;
   }
-  
+
   // ─── SPF + ROUTING TABLES ─────────────────────────────────
   function ocRunSPF(){
     var results={};
@@ -4514,7 +4549,7 @@ function aclSimReset() {
     });
     return results;
   }
-  
+
   function ocBuildSPFAnimSteps(srcId){
     var steps=[];
     var liveNodes=OC.nodes.filter(n=>!n.failed);
@@ -4541,7 +4576,7 @@ function aclSimReset() {
     }
     return steps;
   }
-  
+
   function ocRunSPFAnimation(){
     if(OC.nodes.length<2){ ocLog('<span style="color:var(--amber)">Need at least 2 routers to animate SPF</span>'); return; }
     var src=OC.nodes.find(n=>!n.failed);
@@ -4561,7 +4596,7 @@ function aclSimReset() {
     }
     tick();
   }
-  
+
   // ─── RIGHT PANEL ──────────────────────────────────────────
   function ocUpdateRight(){
     var el=document.getElementById('oc-right-content'); if(!el) return;
@@ -4570,7 +4605,7 @@ function aclSimReset() {
     else if(OC.activeTab==='config') ocRenderConfig(el);
     else ocRenderLog(el);
   }
-  
+
   function ocRenderRoutes(el){
     if(OC.nodes.length===0){ el.innerHTML='<span style="color:var(--muted)">Add routers and links to compute OSPF routing tables.</span>'; return; }
     var results=ocRunSPF(); var html='';
@@ -4603,7 +4638,7 @@ function aclSimReset() {
     }
     el.innerHTML=html||'<span style="color:var(--muted)">No routes computed yet.</span>';
   }
-  
+
   function ocRenderLSDB(el){
     if(OC.nodes.length===0){ el.innerHTML='<span style="color:var(--muted)">Add routers to populate LSDB.</span>'; return; }
     var html='<div style="font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">Link State Database (LSDB)</div>';
@@ -4649,7 +4684,7 @@ function aclSimReset() {
     }
     el.innerHTML=html;
   }
-  
+
   function ocRenderConfig(el){
     if(OC.nodes.length===0){ el.innerHTML='<span style="color:var(--muted)">Add routers to generate Cisco IOS configuration.</span>'; return; }
     var lines=[];
@@ -4681,7 +4716,7 @@ function aclSimReset() {
     el.innerHTML='<pre style="font-family:var(--mono);font-size:9px;color:var(--cyan);line-height:1.7;white-space:pre-wrap">'+lines.join('\n')+'</pre>'+
       '<button data-onclick="navigator.clipboard.writeText(document.querySelector(\'#oc-right-content pre\').textContent)" style="margin-top:6px;padding:4px 10px;border-radius:6px;border:1px solid var(--border2);background:transparent;color:var(--muted2);font-family:var(--mono);font-size:10px;cursor:pointer">📋 Copy</button>';
   }
-  
+
   var ocLogEntries=[];
   function ocRenderLog(el){
     el.innerHTML=ocLogEntries.length?ocLogEntries.join(''):'<span style="color:var(--muted)">Event log — actions appear here.</span>';
@@ -4692,20 +4727,20 @@ function aclSimReset() {
     if(ocLogEntries.length>30) ocLogEntries.pop();
     if(OC.activeTab==='log') ocUpdateRight();
   }
-  
+
   function ocExportConfig(){
     var el=document.getElementById('oc-right-content');
     ocRightTab('config',document.getElementById('oc-rtab-config'));
     setTimeout(function(){ var pre=el.querySelector('pre'); if(pre) navigator.clipboard.writeText(pre.textContent); ocLog('<span style="color:var(--green)">Config copied to clipboard</span>'); },100);
   }
-  
+
   function ocLoadPreset(name){
     if(!name) return;
     OC.nodes=[]; OC.links=[]; OC.ridCounter=1; OC.selNode=null; OC.selLink=null;
     var W=document.getElementById('oc-canvas-wrap').clientWidth||600;
     var H=Math.max(380,document.getElementById('oc-canvas-wrap').clientHeight||400);
     document.getElementById('oc-preset-sel').value='';
-  
+
     if(name==='triangle'){
       OC.nodes=[
         {id:1,x:W/2,y:60,rid:'R1',area:'0',type:'IR',failed:false},
@@ -4781,22 +4816,22 @@ function aclSimReset() {
       ];
       OC.ridCounter=6;
     }
-  
+
     ocAutoSetABR();
     ocLog('<span style="color:var(--blue)">Loaded preset: '+name+'</span>');
     ocUpdateRight(); ocDraw();
     document.getElementById('oc-hint').textContent='Preset loaded — select a tool to edit';
   }
-  
+
   function ocClear(){
     OC.nodes=[]; OC.links=[]; OC.ridCounter=1; OC.selNode=null; OC.selLink=null;
     OC.spfAnim.running=false; clearTimeout(OC.spfAnim.timer);
     ocUpdateSelPanel(); ocUpdateRight(); ocDraw();
     ocLog('Canvas cleared');
   }
-  
-  
-  
+
+
+
   // ═══════════════════════════════════════════════════════════
   // MPLS LABEL STACK WALKER
   // ═══════════════════════════════════════════════════════════
@@ -4850,7 +4885,7 @@ function aclSimReset() {
       ]
     }
   };
-  
+
   function mplsInit() { mplsLoadTopo('basic'); }
   function mplsLoadTopo(name) {
     MPLS.topo = MPLS_TOPOS[name] || MPLS_TOPOS.basic;
@@ -4871,7 +4906,7 @@ function aclSimReset() {
     MPLS.step++; mplsRenderTimeline(); mplsRenderStep(); mplsDrawTopo();
     MPLS.timer=setTimeout(mplsPlayNext, parseInt(document.getElementById('mpls-speed').value)||900);
   }
-  
+
   function mplsRenderStep() {
     var s=MPLS.topo.steps[MPLS.step];
     // Stack visualization
@@ -4893,7 +4928,7 @@ function aclSimReset() {
     // LFIB
     document.getElementById('mpls-lfib').innerHTML=s.lfib||'—';
   }
-  
+
   function mplsRenderTimeline() {
     var html='';
     MPLS.topo.steps.forEach(function(s,i){
@@ -4906,7 +4941,7 @@ function aclSimReset() {
     });
     document.getElementById('mpls-timeline').innerHTML=html;
   }
-  
+
   function mplsDrawTopo() {
     var svg=document.getElementById('mpls-topo-svg');
     if(!svg) return;
@@ -4936,8 +4971,8 @@ function aclSimReset() {
     });
     svg.innerHTML=html;
   }
-  
-  
+
+
   // ═══════════════════════════════════════════════════════════
   // TUNNEL ENCAPSULATION BUILDER
   // ═══════════════════════════════════════════════════════════
@@ -4978,7 +5013,7 @@ function aclSimReset() {
       {n:'Inner payload',bytes:0,color:'#374151',fields:[{f:'Original IP packet',v:'IPv4 or IPv6'}]}
     ],info:'SRv6 encodes the segment list directly in IPv6 Extension Header. No MPLS needed. Each SID is a full 128-bit IPv6 address. SRv6 works natively over IPv6 internet. Higher overhead than SR-MPLS but more flexible.'}
   };
-  
+
   var TB_ACTIVE_LAYER=-1;
   function tbSet(t,btn){
     TB_TYPE=t; TB_ACTIVE_LAYER=-1;
@@ -5029,7 +5064,7 @@ function aclSimReset() {
     document.getElementById('tb-layer-detail').innerHTML=html;
     tbRender();
   }
-  
+
   // ═══════════════════════════════════════════════════════════
   // BGP HIJACK SIMULATOR
   // ═══════════════════════════════════════════════════════════
@@ -5089,7 +5124,7 @@ function aclSimReset() {
       prevention:'• Enable RPKI on all BGP routers (free via Cloudflare/RIPE validator)\n• Publish ROAs for ALL your IP blocks\n• Start with "prefer valid" mode before "drop invalid"\n• Check: https://rpki.cloudflare.com\n• bgp rpki server <validator-ip> port 3323'
     }
   };
-  
+
   function hijackInit() { hjSetType('exact', null); }
   function hjSetType(t, btn) {
     HJ.type=t; HJ.step=-1; clearTimeout(HJ.timer); HJ.playing=false;
@@ -5164,8 +5199,8 @@ function aclSimReset() {
     html+='<text x="280" y="20" text-anchor="middle" font-family="var(--mono)" font-size="11" fill="#888">Prefix under attack: '+sc.prefix+'</text>';
     svg.innerHTML=html;
   }
-  
-  
+
+
   // ═══════════════════════════════════════════════════════════
   // ROUTE TABLE PARSER + LPM
   // ═══════════════════════════════════════════════════════════
@@ -5210,7 +5245,7 @@ function aclSimReset() {
   };
   function rpLoadSample(t){ document.getElementById('rp-input').value=RP_SAMPLES[t]||''; rpParse(); }
   function rpClear(){ document.getElementById('rp-input').value=''; RP_ROUTES=[]; document.getElementById('rp-parsed-table').innerHTML=''; document.getElementById('rp-stats').textContent='Paste a routing table to analyze.'; document.getElementById('rp-proto-breakdown').innerHTML=''; document.getElementById('rp-anomalies').textContent='—'; document.getElementById('rp-lpm-result').innerHTML=''; }
-  
+
   var PROTO_INFO={
     C:{name:'Connected',ad:0,color:'#22c55e',desc:'Directly attached interface network'},
     L:{name:'Local',ad:0,color:'#22c55e',desc:'Exact address of local interface'},
@@ -5226,7 +5261,7 @@ function aclSimReset() {
     'D EX':{name:'EIGRP External',ad:170,color:'#7c3aed',desc:'Redistributed into EIGRP'},
     'R':{name:'RIP',ad:120,color:'#ef4444',desc:'RIP route'}
   };
-  
+
   function rpParse(){
     var lines=document.getElementById('rp-input').value.split('\n');
     RP_ROUTES=[];
@@ -5299,7 +5334,7 @@ function aclSimReset() {
       '<div style="font-family:var(--mono);font-size:10px;line-height:1.9;color:var(--muted2)">Protocol: <span style="color:'+pi.color+'">'+escapeHTML(best.proto)+' ('+escapeHTML(pi.name)+')</span><br>Next-hop: '+escapeHTML(best.nh)+'<br>AD/Metric: '+escapeHTML(best.ad)+'/'+escapeHTML(best.metric)+'</div></div>';
   }
   function ipToNum(ip){ var p=ip.split('.'); if(p.length!==4) return 0; return ((+p[0]<<24)|(+p[1]<<16)|(+p[2]<<8)|(+p[3]))>>>0; }
-  
+
   // ═══════════════════════════════════════════════════════════
   // SHOW COMMAND INTERPRETER
   // ═══════════════════════════════════════════════════════════
@@ -5345,7 +5380,7 @@ function aclSimReset() {
   16002      16012      10.2.0.0/24    12890         Gi0/1      10.0.1.1
   16003      No Label   172.16.0.0/12      0         Gi0/2      10.0.2.1`
   };
-  
+
   function siLoad(n){ document.getElementById('si-input').value=SI_SAMPLES[n]||''; siParse(); }
   function siParse(){
     var txt=document.getElementById('si-input').value;
@@ -5443,8 +5478,8 @@ function aclSimReset() {
     document.getElementById('si-anomalies').innerHTML='No anomalies detected ✓';
     document.getElementById('si-next-cmds').innerHTML='show mpls forwarding-table detail<br>show mpls ldp neighbor<br>show mpls traffic-eng tunnels<br>traceroute mpls ipv4 <prefix>';
   }
-  
-  
+
+
   // ═══════════════════════════════════════════════════════════
   // CONVERGENCE CALCULATOR
   // ═══════════════════════════════════════════════════════════
@@ -5462,7 +5497,7 @@ function aclSimReset() {
   };
   function ccSetProto(p,btn){ CC_PROTO=p; document.querySelectorAll('.tool-pill[id^="cc-"]').forEach(b=>b.classList.remove('active')); if(btn) btn.classList.add('active'); ccBuildInputs(); convCalcUpdate(); }
   function ccPreset(n){ var pre=CC_PRESETS[n]; if(!pre) return; CC_VALS=JSON.parse(JSON.stringify(pre)); ccBuildInputs(); convCalcUpdate(); }
-  
+
   function ccBuildInputs(){
     var v=CC_VALS[CC_PROTO], html='';
     var fields={
@@ -5478,7 +5513,7 @@ function aclSimReset() {
     });
     document.getElementById('cc-inputs').innerHTML=html;
   }
-  
+
   function convCalcUpdate(){
     var v=CC_VALS[CC_PROTO]||{};
     var phases=[], totalMs=0;
@@ -5556,21 +5591,21 @@ function aclSimReset() {
     }
     document.getElementById('cc-recs').innerHTML=recs.length?recs.map(r=>'<div style="padding:5px 0;border-bottom:1px solid var(--border)">• '+r+'</div>').join(''):'Timers are well configured ✓';
   }
-  
-  
+
+
   // ═══════════════════════════════════════════════════════════════════════
   // OSPF LSA DEEP DIVE — ALL 11 TYPES WITH BYTE OFFSETS + LSDB BUILDER
   // ═══════════════════════════════════════════════════════════════════════
   var LSA_ACTIVE_TYPE = 1;
   var LSA_ACTIVE_TAB  = 'detail';
-  
+
   // ── colour palette per type ──────────────────────────────────────────
   var LSA_COLORS = {
     1:'#3b82f6', 2:'#6366f1', 3:'#22c55e', 4:'#f59e0b',
     5:'#ef4444', 6:'#ec4899', 7:'#d97706', 8:'#8b5cf6',
     9:'#06b6d4', 10:'#0891b2', 11:'#7c3aed'
   };
-  
+
   // ── full 11-type data ────────────────────────────────────────────────
   var LSA_DATA = {
     1:{
@@ -5590,7 +5625,7 @@ function aclSimReset() {
       ioscmd:'show ip ospf database router [adv-router <rid>]',
       example_output:`OSPF Router with ID (1.1.1.1) (Process ID 1)
       Router Link States (Area 0)
-  
+
     LS age: 312
     Options: (No TOS-capability, DC)
     LS Type: Router Links
@@ -5600,13 +5635,13 @@ function aclSimReset() {
     Checksum: 0x4321
     Length: 60
     Number of Links: 2
-  
+
      Link connected to: a Transit Network
       (Link ID) DR IP Address: 192.168.1.1
       (Link Data) Router Interface address: 192.168.1.2
        Number of MTID metrics: 0
        TOS 0 Metrics: 1
-  
+
      Link connected to: a Stub Network
       (Link ID) Network/subnet number: 10.1.1.0
       (Link Data) Network Mask: 255.255.255.0
@@ -5653,7 +5688,7 @@ function aclSimReset() {
       spf_role:'Creates the pseudo-node vertex. All routers on segment have edge to this node; SPF traverses through it for intra-segment paths.',
       ioscmd:'show ip ospf database network [adv-router <dr-rid>]',
       example_output:`  Network Link States (Area 0)
-  
+
     LS age: 88
     LS Type: Network Links
     Link State ID: 192.168.1.1 (address of DR)
@@ -5697,7 +5732,7 @@ function aclSimReset() {
       spf_role:'Not used in SPF graph construction. Used in the second phase: after SPF determines cost to ABR, routers add the Type-3 metric to get total inter-area cost.',
       ioscmd:'show ip ospf database summary',
       example_output:`  Summary Net Link States (Area 0)
-  
+
     LS age: 512
     LS Type: Summary Links(Network)
     Link State ID: 10.2.0.0 (summary Network Number)
@@ -5735,7 +5770,7 @@ function aclSimReset() {
       spf_role:'Used in external route calculation. After SPF + inter-area path selection, routers look up the ASBR via Type-4 to find the actual forwarding path.',
       ioscmd:'show ip ospf database asbr-summary',
       example_output:`  Summary ASB Link States (Area 0)
-  
+
     LS Type: Summary Links(AS Boundary Router)
     Link State ID: 3.3.3.3 (ASBR Router ID)
     Advertising Router: 2.2.2.2  (ABR)
@@ -5770,7 +5805,7 @@ function aclSimReset() {
       spf_role:'Processed AFTER SPF. Routers first find path to ASBR via Type-1/2/3/4, then add external metric (E1 cumulative, E2 fixed) to compute total cost.',
       ioscmd:'show ip ospf database external',
       example_output:`  Type-5 AS External Link States
-  
+
     LS Type: AS External Link
     Link State ID: 172.16.0.0 (External Network Number)
     Advertising Router: 3.3.3.3
@@ -5835,7 +5870,7 @@ function aclSimReset() {
       spf_role:'Same as Type-5 within NSSA. ABR translation to Type-5 extends reach to other areas.',
       ioscmd:'show ip ospf database nssa-external',
       example_output:`  Type-7 AS External Link States (Area 1)
-  
+
     LS Type: AS External Link (NSSA)
     Link State ID: 192.168.100.0
     Advertising Router: 4.4.4.4  (ASBR in NSSA)
@@ -5894,12 +5929,12 @@ function aclSimReset() {
       spf_role:'No direct SPF role. TE uses these to populate the TE database for CSPF (Constrained SPF).',
       ioscmd:'show ip ospf database opaque-link',
       example_output:`  Type-9 Opaque Link States
-  
+
     Opaque Type: 1 (Traffic Engineering)
     Opaque ID: 0
     Advertising Router: 1.1.1.1
     Length: 116
-  
+
     TLV Type: 2 (Link)
       Sub-TLV Type: 1 (Link type): 1 (Point-to-point)
       Sub-TLV Type: 3 (Local addr): 10.0.0.1
@@ -5935,16 +5970,16 @@ function aclSimReset() {
       spf_role:'No SPF role. SR uses these to build the SRGB and compute SR label stacks.',
       ioscmd:'show ip ospf database opaque-area',
       example_output:`  Type-10 Opaque Area Link States (Area 0)
-  
+
     Opaque Type: 7 (Extended Prefix)
     Advertising Router: 1.1.1.1
-  
+
     Extended Prefix TLV: Length 20
       Route-type: 1 (Intra-area)
       AF: 0 (IPv4)
       Flags: 0x40 (N-flag: Node SID)
       Prefix: 1.1.1.1/32
-  
+
       Prefix SID sub-TLV: Length 8
         Flags: 0x40 (No-PHP)
         MTID: 0
@@ -5981,17 +6016,17 @@ function aclSimReset() {
       spf_role:'No SPF role. Used by control-plane extensions.',
       ioscmd:'show ip ospf database opaque-as',
       example_output:`  Type-11 Opaque AS Link States
-  
+
     Opaque Type: 4 (Router Information)
     Advertising Router: 1.1.1.1
-  
+
     Router Information TLV: Length 4
       Capabilities: 0x40000000
         SR-MPLS Capable
-  
+
     SR Algorithm TLV: Length 2
       Algorithm: 0 (SPF), 1 (Strict SPF)
-  
+
     SR Local Block TLV: Length 12
       Flags: 0x00
       SRGB Range 1:
@@ -6010,7 +6045,7 @@ function aclSimReset() {
       area_impact:{stub:'BLOCKED — same rule as Type-5',nssa:'BLOCKED',totally:'BLOCKED',backbone:'Flooded domain-wide'}
     }
   };
-  
+
   // ── LSDB example scenario ────────────────────────────────────────────
   var LSDB_SCENARIO = {
     desc:'A 3-area OSPF network: Area 0 (backbone) with R1+R2, Area 1 with R3 (ABR=R2), Area 2 with R4+ASBR R5 (ABR=R1). R5 redistributes a BGP route 203.0.113.0/24.',
@@ -6046,7 +6081,7 @@ function aclSimReset() {
       {type:5,orig:'R5',area:'ALL',id:'203.0.113.0',desc:'ASBR R5 redistributes BGP route 203.0.113.0/24 E2 metric 20, FA=0.0.0.0'},
     ]
   };
-  
+
   // ═══════════════════════════════════════════════════════════
   // INIT & TAB SWITCHING
   // ═══════════════════════════════════════════════════════════
@@ -6061,7 +6096,7 @@ function aclSimReset() {
     document.getElementById('lsa-type-btns').innerHTML = btns;
     lsaSelectType(1, document.getElementById('lsa-btn-1'));
   }
-  
+
   function lsaTab(tab, btn) {
     LSA_ACTIVE_TAB = tab;
     ['detail','bytes','lsdb','matrix','neighbor','drbdr','areas','spf'].forEach(function(t) {
@@ -6070,7 +6105,7 @@ function aclSimReset() {
     });
     lsaRender();
   }
-  
+
   function lsaSelectType(t, btn) {
     LSA_ACTIVE_TYPE = t;
     document.querySelectorAll('[id^="lsa-btn-"]').forEach(function(b) {
@@ -6082,7 +6117,7 @@ function aclSimReset() {
     if (btn) { btn.classList.add('active'); btn.style.background = LSA_COLORS[t]+'33'; }
     lsaRender();
   }
-  
+
   function lsaRender() {
     if (LSA_ACTIVE_TAB === 'detail')    lsaRenderDetail();
     else if (LSA_ACTIVE_TAB === 'bytes')    lsaRenderBytes();
@@ -6093,17 +6128,17 @@ function aclSimReset() {
     else if (LSA_ACTIVE_TAB === 'areas')    lsaRenderAreas();
     else if (LSA_ACTIVE_TAB === 'spf')      lsaRenderSPF();
   }
-  
+
   // ═══════════════════════════════════════════════════════════
   // TAB 1: DETAIL VIEW
   // ═══════════════════════════════════════════════════════════
   function lsaRenderDetail() {
     var d = LSA_DATA[LSA_ACTIVE_TYPE]; if (!d) return;
     var col = LSA_COLORS[d.type];
-  
+
     // Main pane
     var html = '';
-  
+
     // Header card
     html += '<div style="background:'+col+'18;border:2px solid '+col+'55;border-radius:14px;padding:20px;margin-bottom:18px">';
     html += '<div style="display:flex;align-items:center;gap:14px;margin-bottom:14px">';
@@ -6112,7 +6147,7 @@ function aclSimReset() {
     html += '<div style="font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:2px">'+d.rfc+'</div></div></div>';
     html += '<div style="font-family:var(--mono);font-size:12px;line-height:1.85;color:var(--muted2)">'+d.purpose+'</div>';
     html += '</div>';
-  
+
     // Metadata grid
     html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px">';
     [
@@ -6127,7 +6162,7 @@ function aclSimReset() {
       html += '</div>';
     });
     html += '</div>';
-  
+
     // Trigger events
     html += '<div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:18px">';
     html += '<div style="font-family:var(--mono);font-size:9px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:10px">What triggers this LSA</div>';
@@ -6136,14 +6171,14 @@ function aclSimReset() {
       html += '<span style="color:'+col+';flex-shrink:0">→</span>'+t+'</div>';
     });
     html += '</div>';
-  
+
     // IOS show command + example
     html += '<div style="background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:18px">';
     html += '<div style="font-family:var(--mono);font-size:9px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:8px">IOS verification command</div>';
     html += '<div style="font-family:var(--mono);font-size:12px;color:var(--cyan);margin-bottom:12px">'+d.ioscmd+'</div>';
     html += '<div style="font-family:var(--mono);font-size:10px;color:var(--muted2);white-space:pre-wrap;line-height:1.8">'+d.example_output+'</div>';
     html += '</div>';
-  
+
     // Area behavior matrix
     html += '<div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:14px">';
     html += '<div style="font-family:var(--mono);font-size:9px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:10px">Area type behavior</div>';
@@ -6158,17 +6193,17 @@ function aclSimReset() {
       html += '</div>';
     });
     html += '</div></div>';
-  
+
     document.getElementById('lsa-main-pane').innerHTML = html;
     lsaRenderSide();
   }
-  
+
   // ─── Side pane: header + body field tables ────────────────────────────
   function lsaRenderSide() {
     var d = LSA_DATA[LSA_ACTIVE_TYPE]; if (!d) return;
     var col = LSA_COLORS[d.type];
     var html = '';
-  
+
     html += '<div style="font-family:var(--mono);font-size:9px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:10px">LSA common header (20 bytes)</div>';
     (d.header_fields||[]).forEach(function(f) {
       html += '<div style="padding:6px 0;border-bottom:1px solid var(--border)">';
@@ -6180,7 +6215,7 @@ function aclSimReset() {
       if (f.val) html += '<div style="font-family:var(--mono);font-size:9px;color:var(--cyan);margin-top:1px">e.g. '+f.val+'</div>';
       html += '</div>';
     });
-  
+
     if (d.body_fields && d.body_fields.length) {
       html += '<div style="font-family:var(--mono);font-size:9px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin:16px 0 10px">LSA-specific body</div>';
       d.body_fields.forEach(function(f) {
@@ -6194,17 +6229,17 @@ function aclSimReset() {
         html += '</div>';
       });
     }
-  
+
     document.getElementById('lsa-side-pane').innerHTML = html;
   }
-  
+
   // ═══════════════════════════════════════════════════════════
   // TAB 2: BYTE LAYOUT
   // ═══════════════════════════════════════════════════════════
   function lsaRenderBytes() {
     var d = LSA_DATA[LSA_ACTIVE_TYPE]; if (!d) return;
     var col = LSA_COLORS[d.type];
-  
+
     // Build a visual byte-map: 4 bytes per row, labeled cells
     var byteMap = [
       // Row 0: bytes 0-3
@@ -6221,7 +6256,7 @@ function aclSimReset() {
       [{n:'Checksum (2B)', bytes:2, color:'#ef4444',  desc:'Fletcher checksum excl. Age'},
        {n:'Length (2B)',   bytes:2, color:'#ec4899',  desc:'Total LSA bytes incl. header'}],
     ];
-  
+
     // Type-specific body rows
     var bodyRows = {
       1:[
@@ -6274,82 +6309,82 @@ function aclSimReset() {
         [{n:'SRGB TLV: Range (3B)',bytes:3,color:col,desc:'1000 labels'},{n:'Start label (3B)',bytes:3,color:col,desc:'16000'}],
       ]
     };
-  
+
     var allRows = byteMap.concat(bodyRows[d.type]||[
       [{n:'Body varies — see detail tab',bytes:4,color:'#444',desc:''}]
     ]);
-  
+
     var TOTAL_W = 480, ROW_H = 48, PAD = 12;
     var svgH = allRows.length * (ROW_H + 4) + 80;
-  
+
     var svg = '<svg width="100%" viewBox="0 0 '+TOTAL_W+' '+svgH+'" style="font-family:var(--mono)">';
     svg += '<defs><style>.byt{font-family:monospace;font-size:10px;} .byts{font-family:monospace;font-size:8px;}</style></defs>';
-  
+
     // Byte offset labels column
     var byteOffset = 0;
     var y0 = 20;
-  
+
     // Header row labels
     svg += '<text x="4" y="'+(y0-6)+'" font-family="monospace" font-size="9" fill="#666">BYTE</text>';
     svg += '<text x="4" y="'+(y0+4)+'" font-family="monospace" font-size="9" fill="#666">OFFSET</text>';
-  
+
     // Draw header divider line
     var headerSep = byteMap.length * (ROW_H + 4) + y0 - 2;
-  
+
     allRows.forEach(function(row, ri) {
       var isHeader = ri < byteMap.length;
       var y = y0 + ri * (ROW_H + 4);
       var bOff = byteOffset;
-  
+
       // Offset label
       svg += '<text x="4" y="'+(y+ROW_H/2+4)+'" font-family="monospace" font-size="10" fill="#555" text-anchor="start">+'+bOff+'</text>';
-  
+
       // Draw cells
       var xCursor = 50;
       var totalBytes = row.reduce(function(s,c){ return s+(c.bytes||1); },0);
       var availW = TOTAL_W - 50 - 8;
-  
+
       row.forEach(function(cell) {
         var cw = Math.round((cell.bytes / 4) * availW) - 2;
         if (cell.bytes >= 4) cw = Math.round((cell.bytes / Math.max(4, totalBytes)) * availW) - 2;
         cw = Math.max(cw, 28);
-  
+
         // Box
         svg += '<rect x="'+xCursor+'" y="'+y+'" width="'+cw+'" height="'+ROW_H+'" rx="5" fill="'+cell.color+'28" stroke="'+cell.color+'88" stroke-width="1.5"/>';
-  
+
         // Name (truncate if needed)
         var name = cell.n;
         var maxChars = Math.floor(cw / 6.5);
         if (name.length > maxChars) name = name.substring(0, maxChars-1) + '…';
         svg += '<text x="'+(xCursor+cw/2)+'" y="'+(y+18)+'" text-anchor="middle" dominant-baseline="central" font-family="monospace" font-size="10" font-weight="600" fill="'+cell.color+'">'+name+'</text>';
-  
+
         // Desc
         var desc = cell.desc||'';
         if (desc.length > Math.floor(cw/6)) desc = desc.substring(0,Math.floor(cw/6))+'…';
         svg += '<text x="'+(xCursor+cw/2)+'" y="'+(y+34)+'" text-anchor="middle" dominant-baseline="central" font-family="monospace" font-size="8" fill="#888">'+desc+'</text>';
-  
+
         // Bits label bottom
         if (cell.bytes) svg += '<text x="'+(xCursor+3)+'" y="'+(y+ROW_H-3)+'" font-family="monospace" font-size="7" fill="'+cell.color+'88">'+cell.bytes*8+'b</text>';
-  
+
         xCursor += cw + 2;
         byteOffset += cell.bytes;
       });
     });
-  
+
     // Dashed separator after header
     svg += '<line x1="48" y1="'+headerSep+'" x2="'+TOTAL_W+'" y2="'+headerSep+'" stroke="#555" stroke-width="1" stroke-dasharray="4 3"/>';
     svg += '<text x="51" y="'+(headerSep-3)+'" font-family="monospace" font-size="8" fill="#555">← 20-byte common header</text>';
     svg += '<text x="51" y="'+(headerSep+9)+'" font-family="monospace" font-size="8" fill="'+col+'">↓ LSA-specific body</text>';
-  
+
     svg += '</svg>';
-  
+
     var mainHtml = '<div style="font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:12px">Packet byte layout — Type '+d.type+' ('+d.name+')</div>';
     mainHtml += '<div style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:16px;overflow-x:auto">'+svg+'</div>';
-  
+
     // Bit-field detail for interesting fields
     mainHtml += '<div style="margin-top:18px;font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:12px">Critical bit fields</div>';
     mainHtml += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">';
-  
+
     // Options byte breakdown
     mainHtml += '<div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:12px">';
     mainHtml += '<div style="font-family:var(--mono);font-size:10px;font-weight:700;color:#6366f1;margin-bottom:8px">Options byte (offset 2)</div>';
@@ -6364,7 +6399,7 @@ function aclSimReset() {
       {bit:0,name:'MT',color:'#6b7280',desc:'Multi-topology capable'},
     ]);
     mainHtml += '</div>';
-  
+
     // Type-1 flags or Type-5 E-bit depending on current type
     if (d.type === 1) {
       mainHtml += '<div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:12px">';
@@ -6401,9 +6436,9 @@ function aclSimReset() {
       mainHtml += '</div>';
     }
     mainHtml += '</div>';
-  
+
     document.getElementById('lsa-main-pane').innerHTML = mainHtml;
-  
+
     // Side: aging + database mechanics
     var sideHtml = '';
     sideHtml += '<div style="font-family:var(--mono);font-size:9px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:10px">LSA aging mechanics</div>';
@@ -6424,7 +6459,7 @@ function aclSimReset() {
     sideHtml += '<div style="font-family:var(--mono);font-size:10px;line-height:1.9;color:var(--muted2)">When two copies of same LSA arrive, OSPF picks the fresher one using this order:<br><br><span style="color:var(--text)">1.</span> Higher LS Seq Number wins<br><span style="color:var(--text)">2.</span> If same seq: higher checksum wins<br><span style="color:var(--text)">3.</span> If same checksum: age=MaxAge wins (flush request)<br><span style="color:var(--text);">4.</span> If one is MaxAge-15min older, newer wins<br><span style="color:var(--text);">5.</span> Otherwise: treat as identical (same copy)</div>';
     document.getElementById('lsa-side-pane').innerHTML = sideHtml;
   }
-  
+
   function lsaBitField(bits) {
     var html = '<div style="display:flex;margin-bottom:8px">';
     bits.forEach(function(b) {
@@ -6441,24 +6476,24 @@ function aclSimReset() {
     html += '</div>';
     return html;
   }
-  
+
   // ═══════════════════════════════════════════════════════════
   // TAB 3: LSDB BUILDER
   // ═══════════════════════════════════════════════════════════
   var LSDB_FILTER = 'all';
-  
+
   function lsaRenderLSDB() {
     var sc = LSDB_SCENARIO;
-  
+
     // Topology SVG
     var W = 560, H = 380;
     var routers = {};
     sc.topology.forEach(function(r){ routers[r.id]=r; });
     var areaColors = {'0':'#3b82f6','1':'#22c55e','2':'#f59e0b'};
-  
+
     var svg = '<svg width="100%" viewBox="0 0 '+W+' '+H+'" style="display:block;overflow:visible">';
     svg += '<defs><marker id="lsarr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M2 2L8 5L2 8" fill="none" stroke="context-stroke" stroke-width="1.5"/></marker></defs>';
-  
+
     // Area regions
     var areas = [
       {id:'0',label:'Area 0 (backbone)',x:140,y:50,w:290,h:150,color:'#3b82f6'},
@@ -6469,12 +6504,12 @@ function aclSimReset() {
       svg += '<rect x="'+a.x+'" y="'+a.y+'" width="'+a.w+'" height="'+a.h+'" rx="12" fill="'+a.color+'0a" stroke="'+a.color+'44" stroke-width="1.5" stroke-dasharray="6 3"/>';
       svg += '<text x="'+(a.x+10)+'" y="'+(a.y+14)+'" font-family="monospace" font-size="10" font-weight="700" fill="'+a.color+'88">'+a.label+'</text>';
     });
-  
+
     // Internet cloud for Type-5
     svg += '<ellipse cx="480" cy="320" rx="55" ry="30" fill="rgba(239,68,68,0.06)" stroke="rgba(239,68,68,0.3)" stroke-width="1.5" stroke-dasharray="5 3"/>';
     svg += '<text x="480" y="315" text-anchor="middle" font-family="monospace" font-size="9" fill="#ef444488">BGP Internet</text>';
     svg += '<text x="480" y="328" text-anchor="middle" font-family="monospace" font-size="9" fill="#ef444488">203.0.113.0/24</text>';
-  
+
     // Links
     sc.links.forEach(function(l) {
       var a=routers[l.a], b=routers[l.b];
@@ -6483,11 +6518,11 @@ function aclSimReset() {
       var mx=(a.x+b.x)/2+4, my=(a.y+b.y)/2-4;
       svg += '<text x="'+mx+'" y="'+my+'" font-family="monospace" font-size="9" fill="'+col+'cc">'+l.cost+'</text>';
     });
-  
+
     // BGP link R5→internet
     svg += '<line x1="200" y1="320" x2="435" y2="320" stroke="#ef444477" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#lsarr)"/>';
     svg += '<text x="320" y="314" text-anchor="middle" font-family="monospace" font-size="8" fill="#ef444499">redistribute BGP</text>';
-  
+
     // Routers
     sc.topology.forEach(function(r) {
       var col = areaColors[r.area]||'#888';
@@ -6498,9 +6533,9 @@ function aclSimReset() {
       svg += '<text x="'+r.x+'" y="'+(r.y+31)+'" text-anchor="middle" font-family="monospace" font-size="8" fill="'+rc+'aa">'+r.rid+'</text>';
       if (r.role!=='IR') svg += '<text x="'+r.x+'" y="'+(r.y+41)+'" text-anchor="middle" font-family="monospace" font-size="8" fill="'+rc+'bb">['+r.role+']</text>';
     });
-  
+
     svg += '</svg>';
-  
+
     // Filter buttons
     var fbtns = '<div style="display:flex;gap:5px;flex-wrap:wrap;margin:12px 0">';
     ['all','1','2','3','4','5','7'].forEach(function(t) {
@@ -6509,7 +6544,7 @@ function aclSimReset() {
       fbtns += '<button data-onclick="LSDB_FILTER=\''+t+'\';lsaRenderLSDB()" style="font-family:var(--mono);font-size:10px;padding:3px 10px;border-radius:12px;border:1px solid '+col2+(active?'':'44')+';background:'+col2+(active?'33':'11')+';color:'+col2+';cursor:pointer">'+(t==='all'?'All types':'T'+t+'</button>');
     });
     fbtns += '</div>';
-  
+
     // LSDB table
     var filtered = LSDB_FILTER==='all' ? sc.lsdb : sc.lsdb.filter(function(e){ return e.type===parseInt(LSDB_FILTER); });
     var table = '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-family:var(--mono);font-size:10px">';
@@ -6531,16 +6566,16 @@ function aclSimReset() {
       table += '</tr>';
     });
     table += '</table></div>';
-  
+
     var mainHtml = '<div style="font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:10px">Network topology</div>';
     mainHtml += '<div style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:14px">'+svg+'</div>';
     mainHtml += '<div style="font-family:var(--mono);font-size:11px;color:var(--muted2);margin-bottom:4px">'+sc.desc+'</div>';
     mainHtml += fbtns;
     mainHtml += '<div style="font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:8px">LSDB contents ('+filtered.length+' entries)</div>';
     mainHtml += table;
-  
+
     document.getElementById('lsa-main-pane').innerHTML = mainHtml;
-  
+
     // Side pane: LSDB construction sequence
     var sideHtml = '<div style="font-family:var(--mono);font-size:9px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:10px">How LSDB is built</div>';
     var steps = [
@@ -6562,15 +6597,15 @@ function aclSimReset() {
     });
     document.getElementById('lsa-side-pane').innerHTML = sideHtml;
   }
-  
+
   // ═══════════════════════════════════════════════════════════
   // TAB 4: TYPE MATRIX
   // ═══════════════════════════════════════════════════════════
   function lsaRenderMatrix() {
     var types = Object.values(LSA_DATA);
-  
+
     var mainHtml = '<div style="font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:12px">All 11 LSA types — click any row to explore</div>';
-  
+
     // Summary table — full width
     mainHtml += '<table style="width:100%;border-collapse:collapse;font-family:var(--mono);font-size:11px">';
     mainHtml += '<tr style="border-bottom:2px solid var(--border)">';
@@ -6578,7 +6613,7 @@ function aclSimReset() {
       mainHtml += '<th style="padding:8px 10px;text-align:left;color:var(--muted);white-space:nowrap;font-weight:600">'+h+'</th>';
     });
     mainHtml += '</tr>';
-  
+
     types.forEach(function(d) {
       var col = LSA_COLORS[d.type];
       var blocked = /stub|nssa|N\/A|obsolete/i.test(d.blocked_in) ? d.blocked_in.substring(0,25) : '—';
@@ -6598,7 +6633,7 @@ function aclSimReset() {
       '</tr>';
     });
     mainHtml += '</table>';
-  
+
     // Area type grid
     mainHtml += '<div style="margin-top:22px;font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:12px">LSA presence in each area type</div>';
     var areaTypes = ['backbone','stub','totally-stubby','nssa','totally-nssa'];
@@ -6615,14 +6650,14 @@ function aclSimReset() {
       10:{backbone:'✓',stub:'✓',     'totally-stubby':'✓',   nssa:'✓',     'totally-nssa':'✓'},
       11:{backbone:'✓',stub:'✗',     'totally-stubby':'✗',   nssa:'✗',     'totally-nssa':'✗'},
     };
-  
+
     mainHtml += '<div style="overflow-x:auto"><table style="border-collapse:collapse;font-family:var(--mono);font-size:10px">';
     mainHtml += '<tr><th style="padding:6px 10px;text-align:left;color:var(--muted)">Type</th>';
     areaTypes.forEach(function(a) {
       mainHtml += '<th style="padding:6px 12px;color:var(--muted);white-space:nowrap">'+a+'</th>';
     });
     mainHtml += '</tr>';
-  
+
     types.forEach(function(d) {
       var col = LSA_COLORS[d.type];
       mainHtml += '<tr style="border-bottom:1px solid var(--border)">';
@@ -6638,9 +6673,9 @@ function aclSimReset() {
       mainHtml += '</tr>';
     });
     mainHtml += '</table></div>';
-  
+
     document.getElementById('lsa-main-pane').innerHTML = mainHtml;
-  
+
     // Side: quick facts
     var sideHtml = '<div style="font-family:var(--mono);font-size:9px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:10px">Key exam facts</div>';
     var facts = [
@@ -6661,7 +6696,7 @@ function aclSimReset() {
     });
     document.getElementById('lsa-side-pane').innerHTML = sideHtml;
   }
-  
+
   // ═══════════════════════════════════════════════════════════
   // TAB 5: OSPF NEIGHBOR STATES
   // ═══════════════════════════════════════════════════════════
@@ -6731,11 +6766,11 @@ function aclSimReset() {
       common_fix:'Normal desired state. If dropping from FULL: check dead interval, link stability, CPU/memory on routers'
     }
   ];
-  
+
   function lsaRenderNeighbor() {
     var s = NEIGHBOR_STEP;
     var cur = NEIGHBOR_STATES[s];
-  
+
     // Build SVG state machine
     var svgW = 660, svgH = 100;
     var svg = '<svg viewBox="0 0 '+svgW+' '+svgH+'" style="width:100%;display:block;margin-bottom:18px" xmlns="http://www.w3.org/2000/svg">';
@@ -6759,10 +6794,10 @@ function aclSimReset() {
     });
     svg += '<defs><marker id="arr" markerWidth="6" markerHeight="6" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#4ade8066"/></marker></defs>';
     svg += '</svg>';
-  
+
     var html = '<div style="font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:12px">OSPF Neighbor State Machine — 7 States (RFC 2328)</div>';
     html += svg;
-  
+
     // Navigation
     html += '<div style="display:flex;gap:8px;align-items:center;margin-bottom:16px">';
     html += '<button data-onclick="ospfNeighStep(-1)" style="padding:5px 16px;border-radius:7px;border:1px solid var(--border2);background:transparent;color:var(--muted2);font-family:var(--mono);font-size:11px;cursor:pointer">◀ Prev</button>';
@@ -6773,7 +6808,7 @@ function aclSimReset() {
     html += '<button data-onclick="ospfNeighStep(1)" style="padding:5px 16px;border-radius:7px;border:none;background:'+cur.color+';color:#07090f;font-family:var(--mono);font-size:11px;font-weight:700;cursor:pointer">Next ▶</button>';
     html += '<span style="margin-left:auto;font-family:var(--mono);font-size:10px;color:var(--muted)">State '+(s+1)+' of '+NEIGHBOR_STATES.length+'</span>';
     html += '</div>';
-  
+
     // State detail card
     html += '<div style="background:var(--bg3);border:1.5px solid '+cur.color+'44;border-radius:12px;padding:16px;margin-bottom:14px">';
     html += '<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">';
@@ -6782,32 +6817,32 @@ function aclSimReset() {
     html += '<div style="font-family:var(--mono);font-size:10px;color:var(--muted)">State '+(s+1)+'/7 of OSPF neighbor formation</div></div>';
     html += '</div>';
     html += '<div style="font-size:12px;color:var(--text);line-height:1.8;margin-bottom:12px">'+cur.what+'</div>';
-  
+
     // Packets
     html += '<div style="background:var(--bg2);border-radius:8px;padding:10px;margin-bottom:10px">';
     html += '<div style="font-family:var(--mono);font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:5px">📦 Packets exchanged</div>';
     html += '<div style="font-family:var(--mono);font-size:11px;color:var(--cyan);white-space:pre-line;line-height:1.7">'+cur.packets+'</div>';
     html += '</div>';
-  
+
     // IOS output
     html += '<div style="background:var(--bg);border-radius:8px;padding:10px;margin-bottom:10px;border:1px solid rgba(91,156,246,0.15)">';
     html += '<div style="font-family:var(--mono);font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:5px">💻 show ip ospf neighbor</div>';
     html += '<div style="font-family:var(--mono);font-size:11px;color:var(--green)">'+cur.cisco_show+'</div>';
     html += '</div>';
-  
+
     // CCIE trap
     html += '<div style="background:rgba(251,191,36,0.07);border:1px solid rgba(251,191,36,0.3);border-radius:8px;padding:10px">';
     html += '<div style="font-family:var(--mono);font-size:9px;color:var(--amber);text-transform:uppercase;letter-spacing:1px;margin-bottom:5px">⚠️ CCIE Trap / Stuck State Cause</div>';
     html += '<div style="font-family:var(--mono);font-size:11px;color:var(--muted2);line-height:1.7">'+cur.ccie_trap+'</div>';
     html += '</div>';
     html += '</div>';
-  
+
     // Timers reference
     html += '<div style="background:var(--bg3);border-radius:10px;padding:12px;margin-bottom:14px">';
     html += '<div style="font-family:var(--mono);font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">⏱ Timers at this state</div>';
     html += '<div style="font-family:var(--mono);font-size:11px;color:var(--blue)">'+cur.timers+'</div>';
     html += '</div>';
-  
+
     // Full troubleshooting table
     html += '<div style="font-family:var(--mono);font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">🔧 Quick Reference — All Stuck States</div>';
     html += '<table style="width:100%;border-collapse:collapse;font-family:var(--mono);font-size:10px">';
@@ -6827,9 +6862,9 @@ function aclSimReset() {
       html += '</tr>';
     });
     html += '</table>';
-  
+
     document.getElementById('lsa-main-pane').innerHTML = html;
-  
+
     // Side: packet types reference
     var side = '<div style="font-family:var(--mono);font-size:9px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:10px">OSPF Packet Types</div>';
     [
@@ -6851,12 +6886,12 @@ function aclSimReset() {
     side += '</div>';
     document.getElementById('lsa-side-pane').innerHTML = side;
   }
-  
+
   function ospfNeighStep(delta) {
     NEIGHBOR_STEP = Math.max(0, Math.min(NEIGHBOR_STATES.length-1, NEIGHBOR_STEP+delta));
     lsaRenderNeighbor();
   }
-  
+
   // ═══════════════════════════════════════════════════════════
   // TAB 6: DR/BDR ELECTION
   // ═══════════════════════════════════════════════════════════
@@ -6868,15 +6903,15 @@ function aclSimReset() {
     {id:'R5', priority:1,  rid:'5.5.5.5', iface:'10.0.0.5', role:''},
   ];
   var DRBDR_ELECTED = false;
-  
+
   function lsaRenderDRBDR() {
     var html = '<div style="font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:14px">DR/BDR Election Simulator — Multi-Access Ethernet Segment</div>';
-  
+
     // Callout
     html += '<div style="background:rgba(56,217,192,0.07);border:1px solid rgba(56,217,192,0.25);border-radius:10px;padding:12px;margin-bottom:14px;font-family:var(--mono);font-size:11px;line-height:1.8;color:var(--muted2)">';
     html += '<strong style="color:var(--cyan)">Why DR/BDR?</strong> On a broadcast segment with N routers, without DR you need N×(N-1)/2 adjacencies. With DR, each router forms adjacency only with DR and BDR. For 5 routers: <span style="color:var(--red)">10 adjacencies</span> → <span style="color:var(--green)">4 adjacencies</span>. DR collects and floods LSAs on behalf of the segment, using multicast 224.0.0.6 (DR/BDR-only) and 224.0.0.5 (all routers).';
     html += '</div>';
-  
+
     // Router table - editable
     html += '<div style="margin-bottom:14px">';
     html += '<div style="font-family:var(--mono);font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">Configure routers on the Ethernet segment:</div>';
@@ -6895,16 +6930,16 @@ function aclSimReset() {
     });
     html += '</table>';
     html += '</div>';
-  
+
     // Buttons
     html += '<div style="display:flex;gap:8px;margin-bottom:16px">';
     html += '<button data-onclick="drbdrRunElection()" style="padding:9px 20px;border-radius:8px;border:none;background:var(--amber);color:#07090f;font-family:var(--mono);font-size:12px;font-weight:700;cursor:pointer">▶ Run Election</button>';
     html += '<button data-onclick="drbdrReset()" style="padding:9px 14px;border-radius:8px;border:1px solid var(--border2);background:transparent;color:var(--muted2);font-family:var(--mono);font-size:11px;cursor:pointer">↺ Reset</button>';
     html += '</div>';
-  
+
     // Result area
     html += '<div id="drbdr-result"></div>';
-  
+
     // Election rules
     html += '<div style="background:var(--bg3);border-radius:10px;padding:14px;margin-bottom:14px">';
     html += '<div style="font-family:var(--mono);font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px">📋 Election Rules (RFC 2328 §9.4)</div>';
@@ -6922,7 +6957,7 @@ function aclSimReset() {
       html += '</div>';
     });
     html += '</div>';
-  
+
     // Adjacency comparison
     html += '<div style="background:var(--bg3);border-radius:10px;padding:14px">';
     html += '<div style="font-family:var(--mono);font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px">Adjacency Count Comparison</div>';
@@ -6942,9 +6977,9 @@ function aclSimReset() {
     });
     html += '</table>';
     html += '</div>';
-  
+
     document.getElementById('lsa-main-pane').innerHTML = html;
-  
+
     // Side pane
     var side = '<div style="font-family:var(--mono);font-size:9px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:10px">Network Types & DR Election</div>';
     [
@@ -6977,43 +7012,43 @@ function aclSimReset() {
     side += '</div>';
     document.getElementById('lsa-side-pane').innerHTML = side;
   }
-  
+
   function drbdrSetPriority(i,v){DRBDR_ROUTERS[i].priority=parseInt(v)||0;DRBDR_ELECTED=false;}
   function drbdrSetRID(i,v){DRBDR_ROUTERS[i].rid=v.trim();DRBDR_ELECTED=false;}
   function drbdrReset(){DRBDR_ROUTERS.forEach(function(r){r.role='';});DRBDR_ELECTED=false;lsaRenderDRBDR();}
-  
+
   function ridToNum(rid) {
     return rid.split('.').reduce(function(a,b){return a*256+(parseInt(b)||0);},0);
   }
-  
+
   function drbdrRunElection() {
     var eligible = DRBDR_ROUTERS.filter(function(r){return r.priority>0;});
     var ineligible = DRBDR_ROUTERS.filter(function(r){return r.priority===0;});
     DRBDR_ROUTERS.forEach(function(r){r.role='DROTHER';});
-  
+
     if (eligible.length === 0) {
       document.getElementById('drbdr-result').innerHTML = '<div style="color:var(--red);font-family:var(--mono);font-size:12px;padding:10px;background:rgba(248,113,113,0.08);border-radius:8px;border:1px solid rgba(248,113,113,0.3)">⚠ No eligible routers (all have priority 0). No DR/BDR can be elected!</div>';
       return;
     }
-  
+
     // Sort: highest priority first, then highest RID
     var sorted = eligible.slice().sort(function(a,b){
       if(b.priority !== a.priority) return b.priority - a.priority;
       return ridToNum(b.rid) - ridToNum(a.rid);
     });
-  
+
     var dr = sorted[0];
     var bdr = sorted.length>1 ? sorted[1] : null;
-  
+
     DRBDR_ROUTERS.forEach(function(r){
       if(r===dr) r.role='DR';
       else if(r===bdr) r.role='BDR';
       else r.role='DROTHER';
     });
-  
+
     var steps = '<div style="background:rgba(251,191,36,0.07);border:1px solid rgba(251,191,36,0.3);border-radius:10px;padding:14px;margin-bottom:14px">';
     steps += '<div style="font-family:var(--mono);font-size:10px;color:var(--amber);text-transform:uppercase;letter-spacing:1px;margin-bottom:10px">Election Walkthrough</div>';
-  
+
     steps += '<div style="font-family:var(--mono);font-size:11px;line-height:2;color:var(--muted2)">';
     steps += '① <span style="color:var(--red)">Ineligible (priority 0): </span>'+(ineligible.map(function(r){return r.id;}).join(', ')||'none')+'<br>';
     steps += '② Eligible routers ranked by priority then RID:<br>';
@@ -7025,7 +7060,7 @@ function aclSimReset() {
     steps += '⑤ <span style="color:var(--muted)">DROther routers form adjacency ONLY with DR and BDR (2-WAY with each other)</span>';
     steps += '</div>';
     steps += '</div>';
-  
+
     DRBDR_ELECTED = true;
     document.getElementById('drbdr-result').innerHTML = steps;
     lsaRenderDRBDR();
@@ -7035,13 +7070,13 @@ function aclSimReset() {
       if(el) el.innerHTML = steps;
     },50);
   }
-  
+
   // ═══════════════════════════════════════════════════════════
   // TAB 7: OSPF AREA TYPES
   // ═══════════════════════════════════════════════════════════
   function lsaRenderAreas() {
     var html = '<div style="font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:14px">OSPF Area Types — LSA Filtering &amp; Design Rules</div>';
-  
+
     var areas = [
       {
         name:'Backbone Area 0', icon:'🏛️', color:'#5b9cf6',
@@ -7089,7 +7124,7 @@ function aclSimReset() {
         ccie:'Totally NSSA is Cisco proprietary (like totally stub). Standard OSPF implementations only support regular NSSA per RFC 3101.',
       },
     ];
-  
+
     areas.forEach(function(a) {
       html += '<div style="background:var(--bg3);border:1px solid '+a.color+'33;border-radius:12px;padding:16px;margin-bottom:14px">';
       html += '<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">';
@@ -7097,7 +7132,7 @@ function aclSimReset() {
       html += '<div><div style="font-family:var(--mono);font-size:14px;font-weight:700;color:'+a.color+'">'+a.name+'</div></div>';
       html += '</div>';
       html += '<div style="font-size:12px;color:var(--muted2);line-height:1.8;margin-bottom:10px">'+a.desc+'</div>';
-  
+
       // LSA grid
       html += '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:10px">';
       ['1','2','3','4','5','7'].forEach(function(t) {
@@ -7109,19 +7144,19 @@ function aclSimReset() {
         html += '<div style="font-family:var(--mono);font-size:10px;padding:4px 8px;border-radius:6px;background:'+bg+';border:1px solid '+col+'44;color:'+col+'">T'+t+': '+(ok?'✓':'✗')+'</div>';
       });
       html += '</div>';
-  
+
       // Config
       html += '<div style="background:var(--bg);border-radius:8px;padding:10px;margin-bottom:8px;font-family:var(--mono);font-size:10px;color:var(--cyan);white-space:pre-line;line-height:1.7">'+a.config+'</div>';
-  
+
       // CCIE trap
       html += '<div style="background:rgba(251,191,36,0.06);border-left:3px solid '+a.color+';padding:8px 12px;border-radius:0 6px 6px 0;font-family:var(--mono);font-size:10px;color:var(--muted2);line-height:1.6">';
       html += '<span style="color:'+a.color+'">⚡ CCIE:</span> '+a.ccie;
       html += '</div>';
       html += '</div>';
     });
-  
+
     document.getElementById('lsa-main-pane').innerHTML = html;
-  
+
     // Side pane: comparison table
     var side = '<div style="font-family:var(--mono);font-size:9px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:10px">Quick Comparison</div>';
     side += '<table style="width:100%;border-collapse:collapse;font-family:var(--mono);font-size:9px">';
@@ -7144,7 +7179,7 @@ function aclSimReset() {
     });
     side += '</table>';
     side += '<div style="margin-top:14px;font-family:var(--mono);font-size:9px;color:var(--muted);line-height:1.7"><span style="color:var(--green)">✓</span> = present &nbsp; <span style="color:var(--muted)">✗</span> = blocked &nbsp; <span style="color:var(--amber)">def</span> = default only</div>';
-  
+
     side += '<div style="margin-top:14px;padding:10px;background:var(--bg3);border-radius:8px">';
     side += '<div style="font-family:var(--mono);font-size:9px;color:var(--muted);text-transform:uppercase;margin-bottom:6px">OSPF Router Types</div>';
     [
@@ -7161,7 +7196,7 @@ function aclSimReset() {
     side += '</div>';
     document.getElementById('lsa-side-pane').innerHTML = side;
   }
-  
+
   // ═══════════════════════════════════════════════════════════
   // TAB 8: SPF WALKTHROUGH (DIJKSTRA)
   // ═══════════════════════════════════════════════════════════
@@ -7186,21 +7221,21 @@ function aclSimReset() {
       {a:'R5',b:'R6',cost:5},
     ]
   };
-  
+
   function spfDijkstra(topo, src) {
     var dist = {}, prev = {}, visited = {}, steps = [];
     topo.nodes.forEach(function(n){ dist[n.id]=Infinity; prev[n.id]=null; });
     dist[src] = 0;
-  
+
     var unvisited = topo.nodes.map(function(n){return n.id;});
-  
+
     while (unvisited.length > 0) {
       // Find min dist unvisited
       unvisited.sort(function(a,b){return dist[a]-dist[b];});
       var u = unvisited.shift();
       if (dist[u] === Infinity) break;
       visited[u] = true;
-  
+
       var neighbors = [];
       topo.edges.forEach(function(e) {
         var v = null;
@@ -7214,25 +7249,25 @@ function aclSimReset() {
           neighbors.push({node:v,via:u,cost:nd,old:old,edgeCost:e.cost});
         }
       });
-  
+
       steps.push({settled:u, dist:JSON.parse(JSON.stringify(dist)), prev:JSON.parse(JSON.stringify(prev)), relaxed:neighbors, visited:JSON.parse(JSON.stringify(visited))});
     }
     return {dist:dist, prev:prev, steps:steps};
   }
-  
+
   var SPF_RESULT = null;
-  
+
   function lsaRenderSPF() {
     if (!SPF_RESULT) { SPF_RESULT = spfDijkstra(SPF_TOPO, 'R1'); }
     var step = Math.min(SPF_STEP, SPF_RESULT.steps.length-1);
     var cur = SPF_RESULT.steps[step] || SPF_RESULT.steps[0];
-  
+
     var html = '<div style="font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:12px">Dijkstra SPF Algorithm — Step-by-Step from R1</div>';
-  
+
     // Topology SVG
     var svgW=580, svgH=320;
     var svg='<svg viewBox="0 0 '+svgW+' '+svgH+'" style="width:100%;display:block;background:var(--bg);border-radius:10px;margin-bottom:14px;border:1px solid var(--border)" xmlns="http://www.w3.org/2000/svg">';
-  
+
     // Draw edges
     SPF_TOPO.edges.forEach(function(e) {
       var na=SPF_TOPO.nodes.find(function(n){return n.id===e.a;});
@@ -7248,7 +7283,7 @@ function aclSimReset() {
       svg += '<rect x="'+(mx-10)+'" y="'+(my-8)+'" width="20" height="13" rx="3" fill="rgba(7,9,15,0.8)"/>';
       svg += '<text x="'+mx+'" y="'+(my+3)+'" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="8.5" fill="'+(inSPT&&bothVisited?'#4ade80':'rgba(100,160,255,0.5)')+'">'+e.cost+'</text>';
     });
-  
+
     // Draw nodes
     SPF_TOPO.nodes.forEach(function(n) {
       var d = cur.dist[n.id];
@@ -7263,10 +7298,10 @@ function aclSimReset() {
       var label = d===Infinity ? '∞' : d;
       svg += '<text x="'+n.x+'" y="'+(n.y+8)+'" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="9" fill="'+(vis?(settled?'#07090f':'#07090f66'):(d<Infinity?'#fbbf24':'#5a6080'))+'">'+label+'</text>';
     });
-  
+
     svg += '</svg>';
     html += svg;
-  
+
     // Step navigation
     html += '<div style="display:flex;gap:8px;align-items:center;margin-bottom:14px">';
     html += '<button data-onclick="spfStep(-1)" style="padding:5px 16px;border-radius:7px;border:1px solid var(--border2);background:transparent;color:var(--muted2);font-family:var(--mono);font-size:11px;cursor:pointer">◀ Prev</button>';
@@ -7277,12 +7312,12 @@ function aclSimReset() {
     html += '<button data-onclick="spfStep(1)" style="padding:5px 16px;border-radius:7px;border:none;background:#4ade80;color:#07090f;font-family:var(--mono);font-size:11px;font-weight:700;cursor:pointer">Next ▶</button>';
     html += '<span style="margin-left:auto;font-family:var(--mono);font-size:10px;color:var(--muted)">Step '+(step+1)+' / '+SPF_RESULT.steps.length+'</span>';
     html += '</div>';
-  
+
     // Step explanation
     html += '<div style="background:rgba(74,222,128,0.07);border:1px solid rgba(74,222,128,0.25);border-radius:10px;padding:14px;margin-bottom:14px">';
     html += '<div style="font-family:var(--mono);font-size:10px;color:var(--green);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">Step '+(step+1)+' — Settling '+cur.settled+'</div>';
     html += '<div style="font-family:var(--mono);font-size:11px;color:var(--text);margin-bottom:8px">✅ <strong>'+cur.settled+'</strong> has the smallest tentative distance. It is now <span style="color:var(--green)">permanently settled</span> (added to SPT).</div>';
-  
+
     if (cur.relaxed.length > 0) {
       html += '<div style="font-family:var(--mono);font-size:10px;color:var(--muted);margin-bottom:5px">Relaxing neighbors:</div>';
       cur.relaxed.forEach(function(r) {
@@ -7292,7 +7327,7 @@ function aclSimReset() {
       html += '<div style="font-family:var(--mono);font-size:11px;color:var(--muted)">No neighbors to relax (all already settled or no improvement).</div>';
     }
     html += '</div>';
-  
+
     // Distance table
     html += '<div style="font-family:var(--mono);font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-bottom:8px">Current distance table (from R1)</div>';
     html += '<table style="width:100%;border-collapse:collapse;font-family:var(--mono);font-size:11px">';
@@ -7310,7 +7345,7 @@ function aclSimReset() {
       html+='</tr>';
     });
     html+='</table>';
-  
+
     // After all steps: show routing table
     if (step === SPF_RESULT.steps.length-1) {
       html += '<div style="margin-top:14px;background:var(--bg3);border-radius:10px;padding:12px">';
@@ -7326,9 +7361,9 @@ function aclSimReset() {
       });
       html += '</div>';
     }
-  
+
     document.getElementById('lsa-main-pane').innerHTML = html;
-  
+
     // Side: algorithm explanation
     var side = '<div style="font-family:var(--mono);font-size:9px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:10px">Dijkstra Algorithm</div>';
     side += '<div style="font-family:var(--mono);font-size:10px;color:var(--muted2);line-height:1.8;margin-bottom:12px">SPF builds a Shortest Path Tree (SPT) from this router as root using all Type-1 and Type-2 LSAs in the LSDB.</div>';
@@ -7359,11 +7394,11 @@ function aclSimReset() {
     side += '</div>';
     document.getElementById('lsa-side-pane').innerHTML = side;
   }
-  
+
   function spfStep(d){ SPF_STEP=Math.max(0,Math.min((SPF_RESULT?SPF_RESULT.steps.length-1:0),SPF_STEP+d)); lsaRenderSPF(); }
   function spfGoto(i){ SPF_STEP=i; lsaRenderSPF(); }
-  
-  
+
+
   // ═══════════════════════════════════════════════════════════
   // BROKEN CONFIG CHALLENGES
   // ═══════════════════════════════════════════════════════════
@@ -7444,7 +7479,7 @@ function aclSimReset() {
      fix:'If you want to block ONLY routes originating from 65100:\nip as-path access-list 1 deny ^65100$\nip as-path access-list 1 permit .*\n\nIf you want to block all routes passing through 65100:\nip as-path access-list 1 deny _65100_  ← current config is correct\n\nConfirm goal first!',
      hint:'How do the AS-PATH regex anchors ^ and $ work? What does _65100_ match vs ^65100$?'}
   ];
-  
+
   var BC_FILTER='all', BC_CURRENT=null, BC_REVEALED={}, BC_SCORE=0;
   function bcInit(){ bcFilter('all',document.getElementById('bc-all-btn')); }
   function bcFilter(f,btn){
@@ -7498,7 +7533,7 @@ function aclSimReset() {
     else if(what==='bug') el.innerHTML+='<div style="background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.3);border-radius:8px;padding:12px;margin-bottom:8px;font-family:var(--mono);font-size:11px;line-height:1.9"><div style="color:var(--red);font-weight:700;margin-bottom:4px">The Bug</div>'+c.bug+'</div>';
     else if(what==='fix') el.innerHTML+='<div style="background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.3);border-radius:8px;padding:12px;margin-bottom:8px;font-family:var(--mono);font-size:11px;line-height:1.9;white-space:pre-wrap"><div style="color:var(--green);font-weight:700;margin-bottom:4px">The Fix</div>'+c.fix+'</div>';
   }
-  
+
   // ═══════════════════════════════════════════════════════════
   // NETWORK DESIGN WIZARD
   // ═══════════════════════════════════════════════════════════
@@ -7510,23 +7545,23 @@ function aclSimReset() {
     {title:'IP addressing',q:'IPv6 required?',field:'ipv6',options:[{v:'ipv4',l:'IPv4 only'},{v:'dual',l:'Dual-stack IPv4 + IPv6'},{v:'ipv6',l:'IPv6 only (future-proof)'}]},
     {title:'BGP security',q:'BGP / routing security posture?',field:'security',options:[{v:'basic',l:'Basic — MD5 session authentication only'},{v:'standard',l:'Standard — MD5 + prefix-lists + max-prefix'},{v:'rpki',l:'Full — RPKI + communities + max-prefix + TTL security'}]}
   ];
-  
+
   // Store option values indexed as "stepIdx_optIdx" to avoid quote escaping in onclick
   var _ndOptVals = {};
-  
+
   function ndRender(){
     var step=ND_STEPS[ND_STEP-1]; if(!step) return;
     var stepEl = document.getElementById('nd-step-num');
     if(stepEl) stepEl.textContent=ND_STEP;
-  
+
     // Build option value registry (avoids inline onclick with string quoting)
     _ndOptVals = {};
     step.options.forEach(function(o,oi){ _ndOptVals['o'+oi] = o.v; });
-  
+
     var html = '<div style="font-family:var(--mono);font-size:10px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:10px">Step '+ND_STEP+' of '+ND_STEPS.length+'</div>';
     html += '<div style="font-size:18px;font-weight:700;color:var(--text);margin-bottom:6px">'+step.title+'</div>';
     html += '<div style="font-family:var(--mono);font-size:12px;color:var(--muted2);margin-bottom:18px">'+step.q+'</div>';
-  
+
     step.options.forEach(function(o,oi){
       var sel = ND_DATA[step.field]===o.v;
       html += '<div class="_nd-opt" data-oi="'+oi+'" style="display:flex;align-items:center;gap:12px;padding:12px 16px;border-radius:10px;cursor:pointer;margin-bottom:8px;';
@@ -7536,7 +7571,7 @@ function aclSimReset() {
       if(sel) html += '<div style="font-family:var(--mono);font-size:10px;color:var(--blue);margin-top:2px">Selected ✓</div>';
       html += '</div></div>';
     });
-  
+
     // Navigation buttons
     html += '<div style="display:flex;gap:8px;margin-top:18px;align-items:center">';
     if(ND_STEP>1) html += '<button class="_nd-back tool-pill">← Back</button>';
@@ -7549,7 +7584,7 @@ function aclSimReset() {
       html += '<button class="_nd-generate tool-pill active" style="background:var(--green);border-color:var(--green);color:#fff">Generate full config ✓</button>';
     }
     html += '</div>';
-  
+
     // Progress bar
     html += '<div style="margin-top:16px;display:flex;gap:3px">';
     for(var i=0;i<ND_STEPS.length;i++){
@@ -7557,11 +7592,11 @@ function aclSimReset() {
       html += '<div style="flex:1;height:3px;border-radius:2px;background:'+(done?'var(--blue)':cur?'rgba(59,130,246,0.4)':'var(--bg3)')+'"></div>';
     }
     html += '</div>';
-  
+
     var cont = document.getElementById('nd-step-content');
     if(!cont) return;
     cont.innerHTML = html;
-  
+
     // Attach events via event delegation (no inline onclick quoting needed)
     cont.querySelectorAll('._nd-opt').forEach(function(el){
       el.addEventListener('click', function(){
@@ -7580,7 +7615,7 @@ function aclSimReset() {
     });
     var genBtn = cont.querySelector('._nd-generate');
     if(genBtn) genBtn.addEventListener('click', function(){ ndGenerate(); });
-  
+
     ndGenerate();
   }
   function ndSelect(field,val){ ND_DATA[field]=val; ndRender(); }
@@ -7588,7 +7623,7 @@ function aclSimReset() {
     var d=ND_DATA; var lines=[];
     var proto=d.proto||'ospf', sites=d.sites||1, redund=d.redundancy||'none';
     var ipv6mode=d.ipv6||'ipv4', sec=d.security||'basic';
-  
+
     lines.push('! ═════════════════════════════════════════════════════');
     lines.push('! SubnetLab Pro — Network Design Wizard');
     lines.push('! Protocol: '+proto.toUpperCase()+'  Sites: '+sites+'  Redundancy: '+redund);
@@ -7596,7 +7631,7 @@ function aclSimReset() {
     lines.push('! ═════════════════════════════════════════════════════');
     lines.push('! Adjust hostnames, interface names, IPs, and ASNs.');
     lines.push('');
-  
+
     // ── Global settings ──
     lines.push('! ── Global ─────────────────────────────────────────');
     lines.push('hostname ROUTER-1   ! Change per device');
@@ -7607,7 +7642,7 @@ function aclSimReset() {
     lines.push('service tcp-keepalives-in');
     lines.push('service tcp-keepalives-out');
     lines.push('');
-  
+
     // ── Loopback ──
     lines.push('! ── Loopback (stable router ID) ───────────────────');
     lines.push('interface Loopback0');
@@ -7615,7 +7650,7 @@ function aclSimReset() {
     if(ipv6mode!=='ipv4') lines.push(' ipv6 address 2001:db8::1/128');
     lines.push(' no shutdown');
     lines.push('');
-  
+
     // ── WAN interface ──
     lines.push('! ── WAN interface ──────────────────────────────────');
     lines.push('interface GigabitEthernet0/0');
@@ -7633,7 +7668,7 @@ function aclSimReset() {
       lines.push(' no shutdown');
     }
     lines.push('');
-  
+
     // ── Routing protocol ──
     lines.push('! ── Routing protocol: '+proto.toUpperCase()+' ────────────────────────');
     if(proto==='ospf'){
@@ -7747,7 +7782,7 @@ function aclSimReset() {
       lines.push(' isis authentication key-chain IS-IS-KEY');
     }
     lines.push('');
-  
+
     // ── IPv6 additions ──
     if(ipv6mode==='dual'||ipv6mode==='ipv6'){
       lines.push('! ── IPv6 OSPFv3 (if OSPF selected) ────────────────');
@@ -7758,7 +7793,7 @@ function aclSimReset() {
       lines.push(' ipv6 ospf 1 area 0');
       lines.push('');
     }
-  
+
     // ── Redundancy extras ──
     if(redund==='multipath'&&proto!=='bgp'){
       lines.push('! ── Dual-ISP IP SLA tracking ───────────────────────');
@@ -7773,7 +7808,7 @@ function aclSimReset() {
       lines.push('ip route 0.0.0.0 0.0.0.0 10.0.1.2 10          ! backup (AD=10)');
       lines.push('');
     }
-  
+
     // ── BFD ──
     if(sites>1&&redund!=='none'){
       lines.push('! ── BFD for sub-second failure detection ───────────');
@@ -7784,7 +7819,7 @@ function aclSimReset() {
       if(proto==='bgp')   lines.push(' ! neighbor 10.0.0.2 fall-over bfd');
       lines.push('');
     }
-  
+
     // ── Security hardening ──
     lines.push('! ── Security hardening ─────────────────────────────');
     lines.push('no ip http server');
@@ -7802,12 +7837,12 @@ function aclSimReset() {
     lines.push('');
     lines.push('! ── End of generated configuration ─────────────────');
     lines.push('! Review and adapt before applying to production.');
-  
+
     var el=document.getElementById('nd-config-output');
     if(el) el.textContent=lines.join('\n');
   }
   // ndRender called via gotoPage init
-  
+
   /* ═══════════════════════════════════════════════════════════
      STP / RSTP TOPOLOGY SIMULATOR
   ═══════════════════════════════════════════════════════════ */
@@ -7816,14 +7851,14 @@ function aclSimReset() {
   var stpDrag=null, stpBpduParticles=[];
   var stpCanvas=null, stpCtx=null;
   var stpNumSw=4, stpProto='stp', stpDefaultCost=19;
-  
+
   // Step mode state
   var stpStepActive=false, stpCurrentStep=0;
   var STP_TOTAL_STEPS=6;
-  
+
   var STP_COLORS=['#5b9cf6','#38d9c0','#4ade80','#fbbf24','#f472b6','#a78bfa'];
   var STP_PORT_COL={root:'#5b9cf6',designated:'#4ade80',alternate:'#fbbf24',backup:'#f472b6',disabled:'#f87171',none:'#5a6080'};
-  
+
   // Step-by-step descriptions (HTML rich text)
   function stpGetStepContent(step, proto){
     var p = proto==='rstp';
@@ -7838,7 +7873,7 @@ function aclSimReset() {
       +'<div>• <span style="color:var(--amber)">Sender BID</span> = My Bridge ID</div>'
       +'<div>• <span style="color:var(--amber)">Port ID</span> = Port this BPDU is sent from</div></div>'
       +'<div style="color:var(--muted2);font-size:11px">'+( p?'<span style="color:var(--cyan)">RSTP:</span> Proposal flag is set in initial BPDUs — triggers Proposal/Agreement handshake for rapid port transitions.':'<span style="color:var(--blue)">STP:</span> After sending BPDUs, ports enter <span style="color:var(--amber)">Blocking (20s Max Age)</span> → Listening (15s) → Learning (15s) → Forwarding. Total: ~50 sec.')+'</div>',
-  
+
       // Step 1: Root Bridge Election
       '<div style="color:var(--text);font-size:13px;font-weight:700;margin-bottom:8px">👑 Step 2 of 6 — Root Bridge Election</div>'
       +'<div style="margin-bottom:8px">Switches compare received BPDUs. The switch with the <span style="color:var(--green)">lowest Bridge ID (BID)</span> wins and becomes the Root Bridge.</div>'
@@ -7849,7 +7884,7 @@ function aclSimReset() {
       +'<div>• Priority must be in increments of <span style="color:var(--cyan)">4096</span></div>'
       +'<div>• Range: 0 (lowest = wins) to 61440</div></div>'
       +'<div style="background:rgba(74,222,128,0.08);border:1px solid rgba(74,222,128,0.25);border-radius:8px;padding:8px 12px;font-size:11px">✅ <strong style="color:var(--green)">All ports on the Root Bridge become Designated Ports (DP)</strong> and are immediately put in Forwarding state.</div>',
-  
+
       // Step 2: Root Port Selection
       '<div style="color:var(--text);font-size:13px;font-weight:700;margin-bottom:8px">🔵 Step 3 of 6 — Root Port Selection</div>'
       +'<div style="margin-bottom:8px">Every <span style="color:var(--cyan)">non-root switch</span> elects exactly <span style="color:var(--amber)">one Root Port (RP)</span> — the port with the best (lowest cost) path back to the Root Bridge.</div>'
@@ -7861,7 +7896,7 @@ function aclSimReset() {
       +'<div>④ Lowest <span style="color:var(--cyan)">Local Port ID</span> (own port priority.number)</div></div>'
       +'<div style="background:var(--bg3);border-radius:8px;padding:10px;font-size:11px"><div style="color:var(--amber);margin-bottom:4px;font-weight:700">IEEE 802.1D-2004 Port Costs:</div>'
       +'<div>10 Mbps = <span style="color:var(--blue)">100</span> &nbsp;·&nbsp; 100 Mbps = <span style="color:var(--blue)">19</span> &nbsp;·&nbsp; 1 Gbps = <span style="color:var(--blue)">4</span> &nbsp;·&nbsp; 10 Gbps = <span style="color:var(--blue)">2</span></div></div>',
-  
+
       // Step 3: Designated Port Election
       '<div style="color:var(--text);font-size:13px;font-weight:700;margin-bottom:8px">🟢 Step 4 of 6 — Designated Port Election</div>'
       +'<div style="margin-bottom:8px">For every <span style="color:var(--cyan)">network segment (link)</span>, exactly one switch wins the Designated Port (DP) role. The DP is the switch that can reach the Root Bridge with the <span style="color:var(--green)">lowest cost</span>.</div>'
@@ -7872,7 +7907,7 @@ function aclSimReset() {
       +'<div>③ Tie → lower Bridge ID wins</div>'
       +'<div>④ Tie again → lower Port ID wins</div></div>'
       +'<div style="color:var(--muted2);font-size:11px">💡 <strong>Key insight:</strong> If a port is not Root Port AND not Designated Port → it becomes Alternate/Backup and is <span style="color:var(--amber)">Blocked</span> to prevent loops.</div>',
-  
+
       // Step 4: Blocking
       '<div style="color:var(--text);font-size:13px;font-weight:700;margin-bottom:8px">🟡 Step 5 of 6 — Blocking Redundant Ports</div>'
       +'<div style="margin-bottom:8px">Any port that lost the DP election and is NOT a Root Port is placed in <span style="color:var(--amber)">Blocking / Discarding state</span>. This breaks loops while keeping the topology fully connected.</div>'
@@ -7883,7 +7918,7 @@ function aclSimReset() {
       +'<div>🟡 <span style="color:var(--amber)">Alternate Port (AP)</span> — Blocked; alternate path to root</div>'
       +'<div>🩷 <span style="color:var(--pink)">Backup Port (BP)</span> — Blocked; redundant on same segment</div></div>'
       +'<div style="background:rgba(251,191,36,0.07);border:1px solid rgba(251,191,36,0.25);border-radius:8px;padding:8px 12px;font-size:11px"><span style="color:var(--amber)">⚠️ Backup Port</span> only occurs when two ports on the <em>same switch</em> connect to the same segment (e.g., parallel cables to same switch). The lower Port ID wins DP; the other is Backup.</div>',
-  
+
       // Step 5: Convergence
       '<div style="color:var(--text);font-size:13px;font-weight:700;margin-bottom:8px">✅ Step 6 of 6 — Convergence &amp; Topology Change</div>'
       +'<div style="margin-bottom:8px">STP has converged! The network is loop-free. Now lets understand <span style="color:var(--cyan)">how convergence differs between STP and RSTP</span>:</div>'
@@ -7907,7 +7942,7 @@ function aclSimReset() {
     ];
     return steps[Math.min(step, steps.length-1)];
   }
-  
+
   function stpSimInit(){
     stpCanvas=document.getElementById('stp-canvas');
     if(!stpCanvas) return;
@@ -7921,7 +7956,7 @@ function aclSimReset() {
     stpAutoLayout();
     stpDraw();
     stpLogMsg('STP/RSTP Simulator ready. Press ▶ Run Election or 👣 Step-by-Step Mode.','info');
-  
+
     stpCanvas.addEventListener('mousemove',stpOnMouseMove);
     stpCanvas.addEventListener('mousedown',stpOnMouseDown);
     stpCanvas.addEventListener('mouseup',function(){stpDrag=null;});
@@ -7930,7 +7965,7 @@ function aclSimReset() {
     stpBuildLinkSelectors();
     stpBuildStepDots();
   }
-  
+
   function stpBuildLinkSelectors(){
     var fromEl=document.getElementById('stp-link-from');
     var toEl=document.getElementById('stp-link-to');
@@ -7942,7 +7977,7 @@ function aclSimReset() {
     });
     if(stpSwitches.length>1) toEl.value='1';
   }
-  
+
   function stpAddCustomLink(){
     var fromEl=document.getElementById('stp-link-from');
     var toEl=document.getElementById('stp-link-to');
@@ -7957,7 +7992,7 @@ function aclSimReset() {
     if(stpPhase>0) stpRunElection();
     else stpDraw();
   }
-  
+
   function stpBuildCountBtns(){
     var el=document.getElementById('stp-count-btns'); if(!el) return;
     el.innerHTML='';
@@ -7971,7 +8006,7 @@ function aclSimReset() {
       })(n);
     }
   }
-  
+
   function stpSetProto(p){
     stpProto=p;
     var bs=document.getElementById('stp-btn-stp'), br=document.getElementById('stp-btn-rstp');
@@ -7982,7 +8017,7 @@ function aclSimReset() {
     if(stpPhase>0) stpRunElection();
     if(stpStepActive) stpUpdateStepPanel();
   }
-  
+
   function stpInitSwitches(){
     stpSwitches=[];stpLinks=[];stpPorts=[];stpRootId=-1;stpPhase=0;
     for(var i=0;i<stpNumSw;i++){
@@ -7997,7 +8032,7 @@ function aclSimReset() {
     if(stpNumSw===6){stpLinks.push({a:0,b:3,cost:stpDefaultCost,failed:false});stpLinks.push({a:2,b:5,cost:stpDefaultCost,failed:false});}
     stpBuildPorts();
   }
-  
+
   function stpBuildPorts(){
     stpPorts=[];
     stpLinks.forEach(function(lk,li){
@@ -8005,7 +8040,7 @@ function aclSimReset() {
       stpPorts.push({swId:lk.b,neighborId:lk.a,linkIdx:li,role:'none',state:'-'});
     });
   }
-  
+
   function stpBuildSWConfigs(){
     var el=document.getElementById('stp-sw-configs'); if(!el) return;
     el.innerHTML='';
@@ -8023,13 +8058,13 @@ function aclSimReset() {
       el.appendChild(d);
     });
   }
-  
+
   function stpSetPriority(id,val){
     stpSwitches[id].priority=parseInt(val);
     if(stpPhase>0) stpRunElection();
     else stpBuildSWConfigs();
   }
-  
+
   function stpAutoLayout(){
     if(!stpCanvas) return;
     var cx=stpCanvas.width/2, cy=stpCanvas.height/2-10;
@@ -8040,12 +8075,12 @@ function aclSimReset() {
     });
     stpDraw();
   }
-  
+
   function stpBID(sw){
     var macVal=parseInt(sw.mac.replace(/:/g,''),16)&0xFFF;
     return sw.priority*0x1000+macVal;
   }
-  
+
   // ── Step-by-Step Mode ──
   function stpStepMode(){
     stpStepActive=true;
@@ -8064,7 +8099,7 @@ function aclSimReset() {
     var panel=document.getElementById('stp-step-panel');
     if(panel) panel.scrollIntoView({behavior:'smooth',block:'nearest'});
   }
-  
+
   function stpStepNext(){
     if(stpCurrentStep<STP_TOTAL_STEPS-1){
       stpCurrentStep++;
@@ -8072,7 +8107,7 @@ function aclSimReset() {
       stpUpdateStepPanel();
     }
   }
-  
+
   function stpStepPrev(){
     if(stpCurrentStep>0){
       stpCurrentStep--;
@@ -8084,7 +8119,7 @@ function aclSimReset() {
       stpUpdateStepPanel();
     }
   }
-  
+
   function stpApplyStep(step){
     if(step===0){
       stpPorts.forEach(function(p){p.role='none';p.state='-';});
@@ -8157,7 +8192,7 @@ function aclSimReset() {
       stpBuildSWConfigs(); stpBuildFailPanel(); stpDraw();
     }
   }
-  
+
   function stpUpdateStepPanel(){
     var content=document.getElementById('stp-step-content');
     var counter=document.getElementById('stp-step-counter');
@@ -8173,7 +8208,7 @@ function aclSimReset() {
       next.style.opacity=stpCurrentStep===STP_TOTAL_STEPS-1?'0.4':'1';
     }
   }
-  
+
   function stpBuildStepDots(){
     var el=document.getElementById('stp-step-dots'); if(!el) return;
     el.innerHTML='';
@@ -8190,7 +8225,7 @@ function aclSimReset() {
       el.appendChild(dot);
     }
   }
-  
+
   function stpRunElection(){
     stpStepActive=false;
     clearTimeout(stpTimer);
@@ -8205,7 +8240,7 @@ function aclSimReset() {
       stpTimer=setTimeout(function(){ stpPhase2auto(); },400);
     });
   }
-  
+
   function stpPhase2auto(){
     stpSetPhase('Phase 2: Root Bridge Election',2/6);
     var minBid=Infinity;
@@ -8216,7 +8251,7 @@ function aclSimReset() {
     stpBuildSWConfigs(); stpDraw();
     stpTimer=setTimeout(stpPhase3auto,500);
   }
-  
+
   function stpPhase3auto(){
     stpSetPhase('Phase 3: Root Port Selection',3/6);
     var dist=stpDijkstra();
@@ -8231,7 +8266,7 @@ function aclSimReset() {
     });
     stpDraw();stpTimer=setTimeout(stpPhase4auto,500);
   }
-  
+
   function stpPhase4auto(){
     stpSetPhase('Phase 4: Designated Ports',4/6);
     var dist=stpDijkstra();
@@ -8251,7 +8286,7 @@ function aclSimReset() {
     });
     stpDraw();stpTimer=setTimeout(stpPhase5auto,500);
   }
-  
+
   function stpPhase5auto(){
     stpSetPhase('Phase 5: Blocking Ports',5/6);
     var state=stpProto==='stp'?'Blocking':'Discarding';
@@ -8265,7 +8300,7 @@ function aclSimReset() {
     });
     stpDraw();stpTimer=setTimeout(stpPhase6auto,500);
   }
-  
+
   function stpPhase6auto(){
     stpPhase=6;stpSetPhase('✓ Converged',1);
     var blocked=stpPorts.filter(function(p){return p.role==='alternate'||p.role==='backup';});
@@ -8277,14 +8312,14 @@ function aclSimReset() {
     stpSwitches.forEach(function(sw){if(sw.id!==stpRootId) stpLogMsg(sw.name+' root path cost = '+dist[sw.id],'info');});
     stpBuildSWConfigs();stpBuildFailPanel();stpDraw();
   }
-  
+
   // ── Keep backward compat names ──
   function stpPhase2(){ stpPhase2auto(); }
   function stpPhase3(){ stpPhase3auto(); }
   function stpPhase4(){ stpPhase4auto(); }
   function stpPhase5(){ stpPhase5auto(); }
   function stpPhase6(){ stpPhase6auto(); }
-  
+
   function stpDijkstra(){
     var dist=new Array(stpNumSw).fill(Infinity);
     dist[stpRootId]=0;
@@ -8302,7 +8337,7 @@ function aclSimReset() {
     }
     return dist;
   }
-  
+
   function stpParentMap(){
     var dist=new Array(stpNumSw).fill(Infinity),parent=new Array(stpNumSw).fill(-1);
     dist[stpRootId]=0;var pq=[[0,stpRootId]];
@@ -8319,7 +8354,7 @@ function aclSimReset() {
     }
     return parent;
   }
-  
+
   function stpAnimBPDU(cb){
     stpBpduParticles=[];
     stpLinks.forEach(function(lk){
@@ -8336,7 +8371,7 @@ function aclSimReset() {
     }
     tick();
   }
-  
+
   function stpBuildFailPanel(){
     var el=document.getElementById('stp-fail-links'); if(!el) return;
     el.innerHTML='';
@@ -8356,7 +8391,7 @@ function aclSimReset() {
       }
     });
   }
-  
+
   function stpRemoveLink(li){
     var lk=stpLinks[li];
     stpLogMsg('Removed link: '+stpSwitches[lk.a].name+'↔'+stpSwitches[lk.b].name,'warn');
@@ -8365,7 +8400,7 @@ function aclSimReset() {
     if(stpPhase>0) stpRunElection();
     else {stpBuildFailPanel();stpDraw();}
   }
-  
+
   function stpToggleLink(li){
     stpLinks[li].failed=!stpLinks[li].failed;
     var lk=stpLinks[li];
@@ -8373,7 +8408,7 @@ function aclSimReset() {
     else stpLogMsg('Link RESTORED: '+stpSwitches[lk.a].name+'↔'+stpSwitches[lk.b].name,'ok');
     stpBuildPorts();stpRunElection();
   }
-  
+
   function stpToggleFailPanel(){
     var p=document.getElementById('stp-fail-panel'); if(!p) return;
     if(p.style.display==='none'){
@@ -8381,7 +8416,7 @@ function aclSimReset() {
       stpBuildFailPanel();p.style.display='';
     } else p.style.display='none';
   }
-  
+
   function stpResetAll(){
     clearTimeout(stpTimer);stpPhase=0;stpLogTime=0;stpStepActive=false;stpCurrentStep=0;
     var cb=document.getElementById('stp-conv-badge'); if(cb) cb.style.display='none';
@@ -8392,14 +8427,14 @@ function aclSimReset() {
     var counter=document.getElementById('stp-step-counter'); if(counter) counter.textContent='Step 0 / 6';
     stpInitSwitches();stpBuildSWConfigs();stpBuildCountBtns();stpAutoLayout();stpBuildLinkSelectors();stpBuildStepDots();stpDraw();
   }
-  
+
   function stpSetPhase(txt,pct){
     var el=document.getElementById('stp-phase-text'); if(el) el.textContent=txt;
     var fill=document.getElementById('stp-timer-fill'); if(fill) fill.style.width=(pct*100)+'%';
   }
-  
+
   function stpClearLog(){var el=document.getElementById('stp-log');if(el)el.innerHTML='';}
-  
+
   function stpLogMsg(msg,type){
     var el=document.getElementById('stp-log'); if(!el) return;
     var colors={info:'var(--muted2)',ok:'var(--green)',warn:'var(--amber)',err:'var(--red)'};
@@ -8411,12 +8446,12 @@ function aclSimReset() {
     el.appendChild(d);
     el.scrollTop=el.scrollHeight;
   }
-  
+
   function stpDraw(){
     if(!stpCtx||!stpCanvas) return;
     var ctx=stpCtx, W=stpCanvas.width, H=stpCanvas.height;
     ctx.clearRect(0,0,W,H);
-  
+
     // Count parallel links between each pair
     var linkCount={};
     stpLinks.forEach(function(lk,li){
@@ -8424,13 +8459,13 @@ function aclSimReset() {
       linkCount[key]=(linkCount[key]||0)+1;
     });
     var linkIndex={};
-  
+
     // Draw links
     stpLinks.forEach(function(lk,li){
       var a=stpSwitches[lk.a],b=stpSwitches[lk.b];
       var pA=stpPorts.find(function(p){return p.swId===lk.a&&p.linkIdx===li;});
       var pB=stpPorts.find(function(p){return p.swId===lk.b&&p.linkIdx===li;});
-  
+
       // Determine parallel offset
       var key=Math.min(lk.a,lk.b)+'-'+Math.max(lk.a,lk.b);
       var total=linkCount[key]||1;
@@ -8438,18 +8473,18 @@ function aclSimReset() {
       var idx=linkIndex[key]; linkIndex[key]++;
       var offset=0;
       if(total>1){ offset=(idx-(total-1)/2)*14; }
-  
+
       // Perpendicular offset
       var dx=b.x-a.x, dy=b.y-a.y, len=Math.sqrt(dx*dx+dy*dy)||1;
       var ox=-dy/len*offset, oy=dx/len*offset;
       var ax=a.x+ox, ay=a.y+oy, bx=b.x+ox, by=b.y+oy;
-  
+
       // Color based on port roles
       var roleA=pA?pA.role:'none', roleB=pB?pB.role:'none';
       var isActive=roleA!=='none'||roleB!=='none';
       var isBlocked=(roleA==='alternate'||roleA==='backup'||roleB==='alternate'||roleB==='backup');
       var isFailed=lk.failed;
-  
+
       ctx.save();
       ctx.beginPath();
       ctx.moveTo(ax,ay); ctx.lineTo(bx,by);
@@ -8468,7 +8503,7 @@ function aclSimReset() {
       }
       ctx.stroke();
       ctx.restore();
-  
+
       // Cost label
       var mx=(ax+bx)/2, my=(ay+by)/2;
       ctx.save();
@@ -8481,7 +8516,7 @@ function aclSimReset() {
       ctx.fillStyle=isFailed?'#f87171':isBlocked?'#fbbf24':'rgba(100,160,255,0.8)';
       ctx.fillText(lk.cost,mx,my);
       ctx.restore();
-  
+
       // Port role indicators — small circles on link ends
       function drawPortDot(px,py,role){
         if(role==='none') return;
@@ -8503,7 +8538,7 @@ function aclSimReset() {
         drawPortDot(ax,ay,roleA);
         drawPortDot(bx,by,roleB);
       }
-  
+
       // Fail X mark
       if(isFailed){
         ctx.save();
@@ -8513,7 +8548,7 @@ function aclSimReset() {
         ctx.restore();
       }
     });
-  
+
     // BPDU particles
     stpBpduParticles.forEach(function(p){
       var px=p.x+(p.tx-p.x)*p.t, py=p.y+(p.ty-p.y)*p.t;
@@ -8522,7 +8557,7 @@ function aclSimReset() {
       ctx.fillStyle=p.color; ctx.globalAlpha=1-p.t*0.8; ctx.fill();
       ctx.restore();
     });
-  
+
     // Draw switches
     stpSwitches.forEach(function(sw){
       var x=sw.x, y=sw.y, r=26;
@@ -8543,7 +8578,7 @@ function aclSimReset() {
       ctx.fillStyle=grad; ctx.fill();
       ctx.strokeStyle=sw.color; ctx.lineWidth=sw.isRoot?2.5:1.5; ctx.stroke();
       ctx.restore();
-  
+
       // Switch icon lines
       ctx.save();
       for(var i=-1;i<=1;i++){
@@ -8551,7 +8586,7 @@ function aclSimReset() {
         ctx.strokeStyle=sw.color+'99'; ctx.lineWidth=1.5; ctx.stroke();
       }
       ctx.restore();
-  
+
       // Name
       ctx.save();
       ctx.font='bold 10px IBM Plex Mono,monospace';
@@ -8559,7 +8594,7 @@ function aclSimReset() {
       ctx.textAlign='center'; ctx.textBaseline='middle';
       ctx.fillText(sw.name,x,y-12);
       ctx.restore();
-  
+
       // Priority label
       ctx.save();
       ctx.font='9px IBM Plex Mono,monospace';
@@ -8567,7 +8602,7 @@ function aclSimReset() {
       ctx.textAlign='center'; ctx.textBaseline='middle';
       ctx.fillText('P:'+sw.priority,x,y+12);
       ctx.restore();
-  
+
       // ROOT badge
       if(sw.isRoot){
         ctx.save();
@@ -8589,13 +8624,13 @@ function aclSimReset() {
       }
     });
   }
-  
+
   function stpOnMouseMove(e){
     var rect=stpCanvas.getBoundingClientRect(),scaleX=stpCanvas.width/rect.width;
     var mx=(e.clientX-rect.left)*scaleX,my=(e.clientY-rect.top)*scaleX;
     if(stpDrag){stpSwitches[stpDrag.id].x=mx-stpDrag.ox;stpSwitches[stpDrag.id].y=my-stpDrag.oy;stpDraw();}
   }
-  
+
   function stpOnMouseDown(e){
     var rect=stpCanvas.getBoundingClientRect(),scaleX=stpCanvas.width/rect.width;
     var mx=(e.clientX-rect.left)*scaleX,my=(e.clientY-rect.top)*scaleX;
@@ -8610,7 +8645,7 @@ function aclSimReset() {
       }
     }
   }
-  
+
   function stpOnRightClick(e){
     e.preventDefault();
     var rect=stpCanvas.getBoundingClientRect(),scaleX=stpCanvas.width/rect.width;
@@ -8624,21 +8659,21 @@ function aclSimReset() {
       }
     }
   }
-  
+
   function stpDistSeg(px,py,ax,ay,bx,by){
     var dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy;
     if(!l2) return Math.hypot(px-ax,py-ay);
     var t=Math.max(0,Math.min(1,((px-ax)*dx+(py-ay)*dy)/l2));
     return Math.hypot(px-(ax+t*dx),py-(ay+t*dy));
   }
-  
+
   /* ═══════════════════════════════════════════════════════════
      VLAN 802.1Q VISUALIZER
   ═══════════════════════════════════════════════════════════ */
   var vlanVlans=[], vlanPorts=[], vlanAnimId=null;
   var vlanCanvas=null, vlanCtx=null;
   var VLAN_COLORS=['#5b9cf6','#4ade80','#fbbf24','#f472b6','#38d9c0','#a78bfa'];
-  
+
   function vlanVizInit(){
     vlanCanvas=document.getElementById('vlan-canvas');
     if(!vlanCanvas) return;
@@ -8658,14 +8693,14 @@ function aclSimReset() {
     }
     vlanRenderConfig();vlanDrawStatic(null);vlanUpdatePortSelects();
   }
-  
+
   function vlanAddVlan(){
     if(vlanVlans.length>=6){alert('Max 6 VLANs');return;}
     var id=vlanVlans.length>0?Math.max.apply(null,vlanVlans.map(function(v){return v.id;}))+10:10;
     vlanVlans.push({id:id,name:'VLAN'+id,color:VLAN_COLORS[vlanVlans.length%6]});
     vlanRenderConfig();
   }
-  
+
   function vlanRenderConfig(){
     var el=document.getElementById('vlan-list'); if(!el) return;
     el.innerHTML='';
@@ -8678,13 +8713,13 @@ function aclSimReset() {
         +'<button data-onclick="vlanDelVlan('+i+')" style="padding:3px 8px;border-radius:5px;border:1px solid rgba(248,113,113,0.3);background:rgba(248,113,113,0.08);color:var(--red);font-family:var(--mono);font-size:10px;cursor:pointer">✕</button>';
       el.appendChild(row);
     });
-  
+
     var tc=document.getElementById('vlan-topo-config'); if(!tc) return;
     tc.innerHTML='<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">'
       +vlanRenderSwConfig(0,'Switch 1 (SW1)')+vlanRenderSwConfig(1,'Switch 2 (SW2)')+'</div>';
     vlanUpdatePortSelects();vlanDrawStatic(null);
   }
-  
+
   function vlanRenderSwConfig(swIdx,label){
     var swPorts=vlanPorts.filter(function(p){return p.sw===swIdx;});
     var rows=swPorts.map(function(p,i){
@@ -8702,14 +8737,14 @@ function aclSimReset() {
     }).join('');
     return '<div><div style="font-family:var(--mono);font-size:10px;font-weight:700;color:var(--cyan);margin-bottom:6px">'+label+'</div>'+rows+'</div>';
   }
-  
+
   function vlanSetId(i,v){vlanVlans[i].id=parseInt(v);vlanRenderConfig();}
   function vlanSetName(i,v){vlanVlans[i].name=v;vlanRenderConfig();}
   function vlanDelVlan(i){vlanVlans.splice(i,1);vlanRenderConfig();}
   function vlanSetPortType(i,v){vlanPorts[i].type=v;vlanRenderConfig();}
   function vlanSetPortVlan(i,v){vlanPorts[i].vlan=parseInt(v);vlanUpdatePortSelects();}
   function vlanSetNative(i,v){vlanPorts[i].native=parseInt(v);vlanCheckMismatch();}
-  
+
   function vlanUpdatePortSelects(){
     ['vlan-src-port','vlan-dst-port'].forEach(function(id){
       var el=document.getElementById(id); if(!el) return;
@@ -8722,7 +8757,7 @@ function aclSimReset() {
     });
     vlanCheckMismatch();
   }
-  
+
   function vlanCheckMismatch(){
     var t1=vlanPorts.find(function(p){return p.sw===0&&p.type==='trunk';}),
         t2=vlanPorts.find(function(p){return p.sw===1&&p.type==='trunk';});
@@ -8733,7 +8768,7 @@ function aclSimReset() {
       wa.innerHTML='<div style="font-family:var(--mono);font-size:10px;color:var(--muted)">Native VLAN consistent ✓</div>';
     }
   }
-  
+
   function vlanAnimate(){
     var srcId=document.getElementById('vlan-src-port').value;
     var dstId=document.getElementById('vlan-dst-port').value;
@@ -8750,14 +8785,14 @@ function aclSimReset() {
     vlanAnimateFrame(src,dst,vlan);
     vlanShowFrameDetail(vlan.id,true,'');
   }
-  
+
   function vlanAnimateFrame(src,dst,vlan){
     if(vlanAnimId) cancelAnimationFrame(vlanAnimId);
     var W=vlanCanvas.width,H=vlanCanvas.height;
     // Positions: SW1 left, SW2 right, trunk in middle
     var sw1x=W*0.25,sw2x=W*0.75,swy=H*0.5,trunkX=W*0.5;
     var srcX=(src.sw===0)?W*0.1:W*0.9,dstX=(dst.sw===0)?W*0.1:W*0.9;
-  
+
     var steps=[
       {t:0,x:srcX,y:swy,tagged:false,label:'Untagged frame'},
       {t:0.3,x:(src.sw===0)?sw1x:sw2x,y:swy,tagged:false,label:'Entering access port'},
@@ -8766,7 +8801,7 @@ function aclSimReset() {
       {t:0.85,x:(dst.sw===0)?sw1x:sw2x,y:swy,tagged:false,label:'Tag stripped at egress port'},
       {t:1.0,x:dstX,y:swy,tagged:false,label:'Frame delivered untagged'},
     ];
-  
+
     var startTime=null;var dur=1800;
     function frame(ts){
       if(!startTime) startTime=ts;
@@ -8778,27 +8813,27 @@ function aclSimReset() {
       lt=Math.max(0,Math.min(1,lt));
       var cx=stp0.x+(stp1.x-stp0.x)*lt,cy=stp0.y+(stp1.y-stp0.y)*lt;
       var tagged=stp0.tagged;
-  
+
       vlanDrawStatic({x:cx,y:cy,tagged:tagged,color:vlan.color,label:stp0.label,vlanId:vlan.id});
       if(prog<1) vlanAnimId=requestAnimationFrame(frame);
       else{ vlanDrawStatic(null);vlanLogMsg('✓ Frame delivered to '+dst.id,'#4ade80');}
     }
     vlanAnimId=requestAnimationFrame(frame);
   }
-  
+
   function vlanDrawStatic(frame){
     if(!vlanCtx) return;
     var W=vlanCanvas.width,H=vlanCanvas.height;
     vlanCtx.clearRect(0,0,W,H);
     var sw1x=W*0.25,sw2x=W*0.75,swy=H*0.5;
-  
+
     // Trunk line
     vlanCtx.strokeStyle='rgba(91,156,246,0.4)';vlanCtx.lineWidth=3;
     vlanCtx.setLineDash([]);
     vlanCtx.beginPath();vlanCtx.moveTo(sw1x,swy);vlanCtx.lineTo(sw2x,swy);vlanCtx.stroke();
     vlanCtx.font='9px IBM Plex Mono,monospace';vlanCtx.fillStyle='rgba(91,156,246,0.6)';vlanCtx.textAlign='center';
     vlanCtx.fillText('802.1Q TRUNK',W/2,swy-10);
-  
+
     // Access ports
     vlanPorts.filter(function(p){return p.type==='access';}).forEach(function(p){
       var swx=p.sw===0?sw1x:sw2x;
@@ -8810,7 +8845,7 @@ function aclSimReset() {
       vlanCtx.fillStyle=vlan.color;vlanCtx.font='9px IBM Plex Mono,monospace';vlanCtx.textAlign=p.sw===0?'right':'left';
       vlanCtx.fillText(p.id+' VLAN'+p.vlan,p.sw===0?endX-4:endX+4,swy-8);
     });
-  
+
     // Draw switches
     [[sw1x,'SW1'],[sw2x,'SW2']].forEach(function(s){
       var sx=s[0],lbl=s[1];
@@ -8821,7 +8856,7 @@ function aclSimReset() {
       vlanCtx.fillStyle='#e8eaf0';vlanCtx.font='bold 10px IBM Plex Mono,monospace';vlanCtx.textAlign='center';vlanCtx.textBaseline='middle';
       vlanCtx.fillText(lbl,sx,swy+14);
     });
-  
+
     // Animated frame
     if(frame){
       var fw=frame.tagged?90:60,fh=22,fx=frame.x-fw/2,fy=frame.y-fh/2-35;
@@ -8840,7 +8875,7 @@ function aclSimReset() {
       vlanCtx.fillText(frame.label,frame.x,frame.y+22);
     }
   }
-  
+
   function vlanShowFrameDetail(vlanId,tagged,note){
     var el=document.getElementById('vlan-frame-detail'); if(!el) return;
     if(!tagged){el.innerHTML='<span style="color:var(--red)">'+note+'</span>';return;}
@@ -8856,21 +8891,21 @@ function aclSimReset() {
       +'<div style="font-size:10px;color:var(--muted2)">TPID=0x8100 identifies 802.1Q | PCP=CoS priority | DEI=drop eligible | VID=VLAN ID ('+vlan.name+')</div>'
       +'</div>';
   }
-  
+
   function vlanLogMsg(msg,color){
     var el=document.getElementById('vlan-log'); if(!el) return;
     var row=document.createElement('div');
     row.style.cssText='color:'+(color||'var(--muted2)')+';padding:1px 0';
     row.textContent=msg;el.appendChild(row);el.scrollTop=el.scrollHeight;
   }
-  
+
   /* ═══════════════════════════════════════════════════════════
      TCP STATE MACHINE ANIMATOR
   ═══════════════════════════════════════════════════════════ */
   var tcpCanvas=null,tcpCtx=null,tcpPackets=[],tcpState={client:'CLOSED',server:'LISTEN'};
   var tcpClientSeq=1000,tcpServerSeq=5000,tcpPayload=100,tcpPhaseIdx=0,tcpAnimId=null;
   var TCP_STATES_ORDER=['CLOSED','LISTEN','SYN_SENT','SYN_RECEIVED','ESTABLISHED','FIN_WAIT_1','FIN_WAIT_2','TIME_WAIT','CLOSE_WAIT','LAST_ACK'];
-  
+
   function tcpAnimInit(){
     tcpCanvas=document.getElementById('tcp-canvas');
     if(!tcpCanvas) return;
@@ -8878,7 +8913,7 @@ function aclSimReset() {
     tcpCtx=tcpCanvas.getContext('2d');
     tcpReset();
   }
-  
+
   function tcpReset(){
     if(tcpAnimId) cancelAnimationFrame(tcpAnimId);
     var isnC=document.getElementById('tcp-client-isn'),isnS=document.getElementById('tcp-server-isn'),pl=document.getElementById('tcp-payload');
@@ -8890,7 +8925,7 @@ function aclSimReset() {
     tcpUpdateStateBadges();tcpRenderStateList();tcpDrawAll();
     document.getElementById('tcp-pkt-detail').innerHTML='Click any packet arrow to inspect its headers.';
   }
-  
+
   function tcpStart(){
     tcpReset();
     setTimeout(function(){tcpAddPacket('C→S','SYN','SYN',tcpClientSeq,0,0,'Client sends SYN. ISN='+tcpClientSeq+'. State: CLOSED → SYN_SENT',function(){
@@ -8903,7 +8938,7 @@ function aclSimReset() {
       });},450);
     });},200);
   }
-  
+
   function tcpTrigger(type){
     if(tcpState.client!=='ESTABLISHED'&&type!=='rst'){tcpLogPkt('<span style="color:var(--amber)">Establish connection first</span>');return;}
     if(type==='data'){
@@ -8936,7 +8971,7 @@ function aclSimReset() {
       },600);
     }
   }
-  
+
   function tcpAddPacket(dir,label,flags,seq,ack,len,desc,cb){
     var pkt={dir:dir,label:label,flags:flags,seq:seq,ack:ack,len:len,desc:desc,lost:false,t:0};
     tcpPackets.push(pkt);
@@ -8950,7 +8985,7 @@ function aclSimReset() {
     }
     requestAnimationFrame(anim);
   }
-  
+
   function tcpDrawAll(){
     if(!tcpCtx) return;
     var W=tcpCanvas.width,H=tcpCanvas.height;
@@ -8966,7 +9001,7 @@ function aclSimReset() {
     tcpCtx.strokeStyle='rgba(56,217,192,0.25)';
     tcpCtx.beginPath();tcpCtx.moveTo(sx,35);tcpCtx.lineTo(sx,topY+tcpPackets.length*rowH+30);tcpCtx.stroke();
     tcpCtx.setLineDash([]);
-  
+
     tcpPackets.forEach(function(pkt,i){
       var y=topY+i*rowH;
       var fromX=pkt.dir==='C→S'?cx:sx,toX=pkt.dir==='C→S'?sx:cx;
@@ -8995,7 +9030,7 @@ function aclSimReset() {
       tcpCtx.font='9px IBM Plex Mono,monospace';tcpCtx.fillStyle='rgba(90,96,128,0.8)';
       tcpCtx.fillText('Seq='+pkt.seq+(pkt.ack?'  ACK='+pkt.ack:''),midX,y+13);
     });
-  
+
     // Clickable: set pkt detail on click
     tcpCanvas.onclick=function(e){
       var rect=tcpCanvas.getBoundingClientRect(),scaleX=tcpCanvas.width/rect.width;
@@ -9004,7 +9039,7 @@ function aclSimReset() {
       if(idx>=0&&idx<tcpPackets.length) tcpShowPktDetail(tcpPackets[idx]);
     };
   }
-  
+
   function tcpShowPktDetail(pkt){
     var el=document.getElementById('tcp-pkt-detail'); if(!el) return;
     el.innerHTML='<div style="background:var(--bg3);border-radius:8px;padding:10px 12px">'
@@ -9016,17 +9051,17 @@ function aclSimReset() {
       +'<div style="margin-top:6px;font-size:10px;color:var(--muted2)">'+pkt.desc+'</div>'
       +'</div>';
   }
-  
+
   function tcpLogPkt(msg){
     var el=document.getElementById('tcp-pkt-detail');if(el) el.innerHTML=msg;
   }
-  
+
   function tcpUpdateStateBadges(){
     var c=document.getElementById('tcp-client-state'),s=document.getElementById('tcp-server-state');
     if(c) c.textContent='CLIENT: '+tcpState.client;
     if(s) s.textContent='SERVER: '+tcpState.server;
   }
-  
+
   function tcpRenderStateList(){
     var el=document.getElementById('tcp-states'); if(!el) return;
     var states=[
@@ -9053,12 +9088,12 @@ function aclSimReset() {
         +'<div style="font-family:var(--mono);font-size:9px;color:var(--muted)">'+st.desc+'</div></div></div>';
     }).join('');
   }
-  
+
   /* ═══════════════════════════════════════════════════════════
      PREFIX-LIST & ROUTE-MAP BUILDER
   ═══════════════════════════════════════════════════════════ */
   var pfxEntries=[], pfxClauses=[], pfxVendor='ios';
-  
+
   function pfxBuilderInit(){
     if(!pfxEntries.length){
       pfxEntries=[
@@ -9072,13 +9107,13 @@ function aclSimReset() {
     }
     pfxRenderEntries();pfxRenderClauses();pfxGenConfig();pfxValidate();
   }
-  
+
   function pfxAddEntry(){
     var maxSeq=pfxEntries.length?Math.max.apply(null,pfxEntries.map(function(e){return e.seq;})):0;
     pfxEntries.push({seq:maxSeq+10,action:'permit',prefix:'0.0.0.0/0',ge:null,le:null});
     pfxRenderEntries();pfxGenConfig();pfxValidate();
   }
-  
+
   function pfxRenderEntries(){
     var el=document.getElementById('pfx-entries'); if(!el) return;
     el.innerHTML='';
@@ -9105,20 +9140,20 @@ function aclSimReset() {
       el.appendChild(d);
     });
   }
-  
+
   function pfxSetSeq(i,v){pfxEntries[i].seq=parseInt(v);pfxGenConfig();pfxValidate();}
   function pfxSetAction(i,v){pfxEntries[i].action=v;pfxGenConfig();pfxValidate();}
   function pfxSetPrefix(i,v){pfxEntries[i].prefix=v.trim();pfxGenConfig();pfxValidate();}
   function pfxSetGe(i,v){pfxEntries[i].ge=v?parseInt(v):null;pfxGenConfig();pfxValidate();}
   function pfxSetLe(i,v){pfxEntries[i].le=v?parseInt(v):null;pfxGenConfig();pfxValidate();}
   function pfxDelEntry(i){pfxEntries.splice(i,1);pfxRenderEntries();pfxGenConfig();pfxValidate();}
-  
+
   function pfxAddClause(){
     var maxSeq=pfxClauses.length?Math.max.apply(null,pfxClauses.map(function(c){return c.seq;})):0;
     pfxClauses.push({seq:maxSeq+10,action:'permit',matchList:'MY-PREFIXES',setLocalPref:'',setMED:'',setCommunity:'',setNextHop:'',setPrepend:''});
     pfxRenderClauses();pfxGenConfig();
   }
-  
+
   function pfxRenderClauses(){
     var el=document.getElementById('rm-clauses'); if(!el) return;
     el.innerHTML='';
@@ -9145,7 +9180,7 @@ function aclSimReset() {
       el.appendChild(d);
     });
   }
-  
+
   function pfxRMSetSeq(i,v){pfxClauses[i].seq=parseInt(v);pfxGenConfig();}
   function pfxRMSetAction(i,v){pfxClauses[i].action=v;pfxGenConfig();}
   function pfxRMSetMatch(i,v){pfxClauses[i].matchList=v;pfxGenConfig();}
@@ -9168,7 +9203,7 @@ function aclSimReset() {
       var parts=e.prefix.split('/'); if(parts.length!==2) return;
       var baseIP=parts[0], basePfxLen=parseInt(parts[1]);
       var ge=e.ge?parseInt(e.ge):null, le=e.le?parseInt(e.le):null, action=e.action;
-      
+
       var isInvalid = (ge && ge <= basePfxLen) || (le && le < basePfxLen) || (ge && le && ge > le);
       var minLen = ge || basePfxLen;
       var maxLen = le || (ge ? 32 : basePfxLen);
@@ -9182,7 +9217,7 @@ function aclSimReset() {
       } else {
           // 1. ge explanation
           if(ge) html+='<div style="font-family:var(--mono);font-size:11px;color:var(--text)"><span style="color:var(--amber);font-weight:700">ge '+ge+'</span> → length must be at least /'+ge+' (MINIMUM)</div>';
-          
+
           // 2. Simple Trick
           var rangeText = (ge && le) ? 'between /' + ge + ' and /' + le : (ge ? 'at least /' + ge : (le ? 'up to /' + le : 'exactly /' + basePfxLen));
           html += '<div style="font-family:var(--mono);font-size:11px;color:var(--blue);padding:4px 0">'
@@ -9203,7 +9238,7 @@ function aclSimReset() {
           html += '<div style="font-family:var(--mono);font-size:11px;margin-top:8px;border-top:1px solid var(--border);padding-top:10px">';
           html += '<div style="font-weight:700;color:var(--green);margin-bottom:4px">Examples of Valid Matches:</div>';
           html += '<div style="color:var(--muted);margin-bottom:8px">If you were looking at a routing table, these specific routes would be Permitted:</div>';
-          
+
           try {
               var baseNum = pfxIP2n(baseIP);
               var getList = (len, count) => {
@@ -9270,7 +9305,22 @@ function pfxGoToTree(prefix) {
   function pfxN2ip(n){
     return [(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255].join('.');
   }
-  
+
+  const _pageCleanupFunctions = {
+    dhcp:'dhcpReset', 'dhcp-relay':'relayReset', dns:'dnsStopAnimations', nat:'natStopAnimations',
+    arp:'arpReset', icmp:'icmpReset', mtu:'mtuReset', 'tcp-seg':'tcpReset', tls:'tlsReset',
+    eigrp:'eigrpReset', 'acl-sim':'aclSimReset'
+  };
+
+  window.stopPageAnimations = function(id) {
+    const cleanup = (typeof _pageCleanups !== 'undefined' && _pageCleanups && typeof _pageCleanups.get === 'function')
+      ? _pageCleanups.get(id)
+      : null;
+    if(typeof cleanup === 'function') cleanup();
+    const resetName = _pageCleanupFunctions[id];
+    if(resetName && typeof window[resetName] === 'function') window[resetName]();
+  };
+
   function pfxShowVendor(v){
     pfxVendor=v;
     var bi=document.getElementById('pfx-btn-ios'),bj=document.getElementById('pfx-btn-junos');
@@ -9280,13 +9330,13 @@ function pfxGoToTree(prefix) {
     pfxUpdatePolicyRef();
 
   }
-  
+
   function pfxMatchesEntry(entry,testIP,testPfxLen){
     // Parse entry prefix
     var parts=entry.prefix.split('/'); if(parts.length!==2) return false;
     var entryIP=parts[0],entryPfxLen=parseInt(parts[1]);
     // Check if testIP is within entry prefix
-    
+
     var mask=entryPfxLen===0?0:(0xffffffff<<(32-entryPfxLen))>>>0;
     if((ip2n(testIP)&mask)!==(ip2n(entryIP)&mask)) return false;
     // Check ge/le
@@ -9295,14 +9345,14 @@ function pfxGoToTree(prefix) {
     if(entry.ge===null&&entry.le===null&&testPfxLen!==entryPfxLen) return false;
     return true;
   }
-  
+
   function pfxValidate(){
     var el=document.getElementById('pfx-test-result'),wz=document.getElementById('pfx-walk-viz');
     var input=document.getElementById('pfx-test-input'); if(!input||!el) return;
     var val=input.value.trim(); if(!val){el.innerHTML='';return;}
     var parts=val.split('/'); if(parts.length!==2){el.innerHTML='<span style="color:var(--red);font-family:var(--mono);font-size:11px">Invalid format — use x.x.x.x/nn</span>';return;}
     var testIP=parts[0],testLen=parseInt(parts[1]);
-  
+
     var sorted=pfxEntries.slice().sort(function(a,b){return a.seq-b.seq;});
     var match=null,walkHtml='';
     for(var i=0;i<sorted.length;i++){
@@ -9318,7 +9368,7 @@ function pfxGoToTree(prefix) {
       if(hit&&!match){match=e;break;}
     }
     if(wz) wz.innerHTML=walkHtml||'<div style="font-family:var(--mono);font-size:11px;color:var(--muted)">No entries configured.</div>';
-  
+
     if(!match){
       el.innerHTML='<div style="background:rgba(248,113,113,0.08);border:1px solid rgba(248,113,113,0.25);border-radius:8px;padding:8px 12px;font-family:var(--mono);font-size:11px;color:var(--red)">✗ IMPLICIT DENY — '+val+' did not match any entry (implicit deny all at end)</div>';
     } else {
@@ -9328,13 +9378,13 @@ function pfxGoToTree(prefix) {
       el.innerHTML='<div style="background:'+bg+';border:1px solid '+brd+';border-radius:8px;padding:8px 12px;font-family:var(--mono);font-size:11px;color:'+c+'">'+( match.action==='permit'?'✓ PERMIT':'✗ DENY')+' — matched seq '+match.seq+': '+match.prefix+(match.ge?' ge '+match.ge:'')+(match.le?' le '+match.le:'')+'</div>';
     }
   }
-  
+
   function pfxGenConfig(){
     var out=document.getElementById('pfx-config-out'); if(!out) return;
     var lines=[];
     var sorted=pfxEntries.slice().sort(function(a,b){return a.seq-b.seq;});
     var listName='MY-PREFIXES';
-  
+
     if(pfxVendor==='ios'){
       lines.push('! ── Prefix-list ──────────────────────────────────');
       sorted.forEach(function(e){
@@ -9384,7 +9434,7 @@ function pfxGoToTree(prefix) {
     out.textContent=lines.join('\n');
     pfxUpdatePolicyRef();
   }
-  
+
   function pfxCopyConfig(){
     var out=document.getElementById('pfx-config-out'); if(!out) return;
     navigator.clipboard.writeText(out.textContent).then(function(){
@@ -9393,8 +9443,8 @@ function pfxGoToTree(prefix) {
     });
     pfxUpdatePolicyRef();
   }
-  
-  
+
+
   // ═══════════════════════════════════════════════════════════
   // ABOUT PAGE — Networking Animation Background
   // ═══════════════════════════════════════════════════════════
@@ -9404,7 +9454,7 @@ function pfxGoToTree(prefix) {
     canvas.width=hero.offsetWidth; canvas.height=hero.offsetHeight;
     var ctx=canvas.getContext('2d');
     var W=canvas.width, H=canvas.height;
-  
+
     var NODE_COUNT=22;
     var nodes=[];
     var COLS=['#5b9cf6','#38d9c0','#4ade80','#fbbf24','#f472b6','#a78bfa'];
@@ -9417,7 +9467,7 @@ function pfxGoToTree(prefix) {
         pulse:Math.random()*Math.PI*2
       });
     }
-  
+
     // Predefined "connections" (edges) — subset of nodes
     var edges=[];
     for(var i=0;i<NODE_COUNT;i++){
@@ -9429,7 +9479,7 @@ function pfxGoToTree(prefix) {
         }
       }
     }
-  
+
     // Packets: {edge, progress, col}
     var packets=[];
     function spawnPacket(){
@@ -9437,21 +9487,21 @@ function pfxGoToTree(prefix) {
       packets.push({edge:e,t:0,col:COLS[Math.floor(Math.random()*COLS.length)],dir:Math.random()>0.5?1:-1});
     }
     for(var i=0;i<6;i++) spawnPacket();
-  
+
     var frame=0;
     var animId=null;
-  
+
     function tick(){
       frame++;
       ctx.clearRect(0,0,W,H);
-  
+
       // Update nodes
       nodes.forEach(function(n){
         n.x+=n.vx; n.y+=n.vy; n.pulse+=0.04;
         if(n.x<0||n.x>W) n.vx*=-1;
         if(n.y<0||n.y>H) n.vy*=-1;
       });
-  
+
       // Draw edges
       edges.forEach(function(e){
         var a=nodes[e[0]], b=nodes[e[1]];
@@ -9462,7 +9512,7 @@ function pfxGoToTree(prefix) {
         ctx.strokeStyle='rgba(91,156,246,'+alpha.toFixed(2)+')';
         ctx.lineWidth=0.8; ctx.stroke();
       });
-  
+
       // Draw packets
       packets=packets.filter(function(p){return p.t<=1;});
       packets.forEach(function(p){
@@ -9475,7 +9525,7 @@ function pfxGoToTree(prefix) {
         ctx.globalAlpha=1;
       });
       if(frame%60===0 && packets.length<12) spawnPacket();
-  
+
       // Draw nodes
       nodes.forEach(function(n){
         var pulse=Math.abs(Math.sin(n.pulse))*0.4+0.4;
@@ -9488,10 +9538,10 @@ function pfxGoToTree(prefix) {
           ctx.strokeStyle=n.col; ctx.lineWidth=0.8; ctx.globalAlpha=0.25; ctx.stroke(); ctx.globalAlpha=1;
         }
       });
-  
+
       animId=requestAnimationFrame(tick);
     }
-  
+
     // Stop if page changes
     var obs=new MutationObserver(function(){
       if(!document.getElementById('about-net-canvas')||!document.getElementById('page-about').classList.contains('active')){
@@ -9499,22 +9549,22 @@ function pfxGoToTree(prefix) {
       }
     });
     obs.observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
-  
+
     tick();
   }
 
 
-  
+
 
     const menuBtn = document.getElementById('menuBtn');
     const sidebar = document.getElementById('sidebar');
-  
+
     if (menuBtn && sidebar) {
       menuBtn.addEventListener('click', () => {
         const isOpen = sidebar.classList.toggle('open');
         menuBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
       });
-  
+
       // Optional: Close sidebar when clicking outside of it
       document.addEventListener('click', (e) => {
         if (!sidebar.contains(e.target) && e.target !== menuBtn) {
@@ -9537,7 +9587,15 @@ function pfxGoToTree(prefix) {
         const safeHash = /^[a-z0-9-]+$/i.test(currentHash) ? currentHash : '';
         const targetId = (safeHash && document.getElementById('page-' + safeHash)) ? safeHash : 'calc';
         const targetBtn = document.querySelector(`.nav-btn[data-page="${targetId}"]`) || document.querySelector('.nav-btn');
-        gotoPage(targetId, targetBtn);
+        gotoPage(targetId, targetBtn, false);
+
+        window.addEventListener('popstate', () => {
+          const hash = (window.location.hash || '').replace('#', '');
+          const safeHash = /^[a-z0-9-]+$/i.test(hash) ? hash : '';
+          const targetIdFromHistory = (safeHash && document.getElementById('page-' + safeHash)) ? safeHash : 'calc';
+          const targetBtnFromHistory = document.querySelector(`.nav-btn[data-page="${targetIdFromHistory}"]`) || document.querySelector('.nav-btn');
+          gotoPage(targetIdFromHistory, targetBtnFromHistory, false);
+        });
     });
 
 
@@ -9545,7 +9603,7 @@ function pfxGoToTree(prefix) {
       var p=ip.split('.').map(Number);
       return ((p[0]<<24)|(p[1]<<16)|(p[2]<<8)|p[3])>>>0;
     }
-    
+
     function pfxN2ip(n){
       return [(n>>>24)&255,(n>>>16)&255,(n>>>8)&255,n&255].join('.');
     }
