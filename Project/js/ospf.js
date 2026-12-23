@@ -5214,3 +5214,6 @@ function pselDrawNode(ctx, x, y, label, color, sub) {
   ctx.fillStyle = '#4a6a90'; ctx.font = '8px IBM Plex Mono';
   sub.split('\n').forEach((l,i) => ctx.fillText(l, x, y + 7 + i*10));
 }
+
+window.ospfAtcInit = ospfAtcInit;
+window.ospfPselInit = ospfPselInit;
