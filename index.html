@@ -49,6 +49,16 @@
     </div>
   </div>
 
+  <div class="global-search" role="search">
+    <label class="sr-only" for="global-search-input">Search tools and protocols</label>
+    <span class="global-search-icon" aria-hidden="true">
+      <svg viewBox="0 0 20 20" width="14" height="14"><circle cx="8.5" cy="8.5" r="4.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M12 12l4 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+    </span>
+    <input id="global-search-input" type="text" placeholder="Search tools" autocomplete="off" aria-controls="global-search-results" aria-expanded="false">
+    <kbd class="global-search-shortcut">⌘K</kbd>
+    <div id="global-search-results" class="global-search-results" role="listbox" aria-label="Search results" hidden></div>
+  </div>
+
   <div class="nav-section">
     <div class="nav-label">Learn</div>
     <button class="nav-btn" data-page="binary">
@@ -4707,6 +4717,8 @@ show interfaces ge-0/0/1 detail | match filter</pre>
 
 <!-- Core scripts only — feature modules are lazy-loaded on demand by gotoPage() in app.js -->
 <script src="Project/js/utils.js"></script>
+<script src="Project/js/page-loader.js"></script>
+<script src="Project/js/global-search.js"></script>
 <script src="Project/js/app.js"></script>
 
 <script>

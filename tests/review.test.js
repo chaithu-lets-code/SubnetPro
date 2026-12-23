@@ -27,6 +27,9 @@ assert.ok(html.includes('mailto:chaithu1253@gmail.com'));
 assert.ok(!html.includes('/cdn-cgi/l/email-protection'));
 assert.ok(html.includes('rel="manifest"'));
 assert.ok(html.includes("navigator.serviceWorker.register('./sw.js')"));
+assert.ok(html.includes('id="global-search-input"'));
+assert.ok(html.includes('Project/js/page-loader.js'));
+assert.ok(html.indexOf('Project/js/page-loader.js') < html.indexOf('Project/js/app.js'));
 
 for (const file of fs.readdirSync('Project/js').filter(f => f.endsWith('.js'))) {
   const source = fs.readFileSync(`Project/js/${file}`, 'utf8');
@@ -56,5 +59,22 @@ const readme = fs.readFileSync('README.md', 'utf8');
 for (const section of ['Run locally', 'Test', 'PWA installation', 'Keyboard and accessibility', 'Contributing']) {
   assert.ok(readme.includes(`## ${section}`), `README is missing section: ${section}`);
 }
+
+const searchSource = fs.readFileSync('Project/js/global-search.js', 'utf8');
+new vm.Script(searchSource, { filename: 'global-search.js' });
+assert.ok(searchSource.includes("event.key.toLowerCase() === 'k'"));
+assert.ok(searchSource.includes("event.key === '/'"));
+
+const layout = fs.readFileSync('Project/css/layout.css', 'utf8');
+assert.ok(layout.includes('.global-search-results'));
+assert.ok(layout.includes('.global-search-result.active'));
+
+const appSource = fs.readFileSync('Project/js/app.js', 'utf8');
+assert.equal((appSource.match(/^function gotoPageLegacy/gm) || []).length, 2);
+assert.equal(appSource.includes('const PAGE_SCRIPTS'), true);
+assert.equal(appSource.includes('function loadPageScripts'), true);
+
+const pageLoaderSource = fs.readFileSync('Project/js/page-loader.js', 'utf8');
+assert.ok(pageLoaderSource.includes("'Project/js/ospf-2.js'"));
 
 console.log('Review tests passed');
