@@ -7,6 +7,12 @@
 <title>SubnetLab Pro — Built by Chaithanya Kumar Katari</title>
 <meta name="author" content="Chaithanya Kumar Katari">
 <meta name="description" content="SubnetLab Pro v17.0 — A complete IPv4/IPv6 subnetting & protocol toolkit with 63+ interactive simulators. Built by Chaithanya Kumar Katari, Network Implementation Manager at Akamai Technologies.">
+<meta name="theme-color" content="#0c0f1a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SubnetLab Pro">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/subnetlab-icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -4703,6 +4709,15 @@ show interfaces ge-0/0/1 detail | match filter</pre>
 <script src="Project/js/utils.js"></script>
 <script src="Project/js/app.js"></script>
 
+<script>
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(error => {
+        console.warn('SubnetLab PWA service worker registration failed:', error);
+      });
+    });
+  }
+</script>
 
 <!-- Combined engine -->
 

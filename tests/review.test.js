@@ -25,6 +25,8 @@ assert.ok(html.includes('id="nat-speed-slow"'));
 assert.ok(html.includes('data-page="qos"'));
 assert.ok(html.includes('mailto:chaithu1253@gmail.com'));
 assert.ok(!html.includes('/cdn-cgi/l/email-protection'));
+assert.ok(html.includes('rel="manifest"'));
+assert.ok(html.includes("navigator.serviceWorker.register('./sw.js')"));
 
 for (const file of fs.readdirSync('Project/js').filter(f => f.endsWith('.js'))) {
   const source = fs.readFileSync(`Project/js/${file}`, 'utf8');
@@ -39,5 +41,15 @@ const dns = fs.readFileSync('Project/js/dns.js', 'utf8');
 const nat = fs.readFileSync('Project/js/nat.js', 'utf8');
 assert.ok(dns.includes('dnsStopAnimations'));
 assert.ok(nat.includes('natStopAnimations'));
+
+assert.ok(fs.existsSync('icons/subnetlab-icon.svg'));
+
+const manifest = JSON.parse(fs.readFileSync('manifest.webmanifest', 'utf8'));
+assert.equal(manifest.start_url, './');
+assert.equal(manifest.display, 'standalone');
+assert.ok(manifest.icons.some(icon => icon.src === 'icons/subnetlab-icon.svg'));
+
+const swSource = fs.readFileSync('sw.js', 'utf8');
+new vm.Script(swSource, { filename: 'sw.js' });
 
 console.log('Review tests passed');
