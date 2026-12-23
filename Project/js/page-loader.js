@@ -45,7 +45,8 @@
     'route-summary': ['Project/js/route-summary.js'],
     'tcp-seg': ['Project/js/tcp-segment.js'],
     'tls': ['Project/js/tls.js'],
-    'vpn': ['Project/js/vpn.js']
+    'vpn': ['Project/js/vpn.js'],
+    'topology-builder': ['Project/js/topology-builder.js']
   };
 
   const loadedScripts = new Map();

@@ -110,7 +110,10 @@ function gotoPageLegacyA(id, btn, updateHistory = true) {
   if(window.innerWidth <= 700) closeMob();
 
   // Load feature script(s) for this page (if any), then run init
-  loadPageScripts(id).then(() => runPageInit(id)).catch(err => console.error(err));
+  loadPageScripts(id).then(() => {
+    runPageInit(id);
+    if(id==='topology-builder') { setTimeout(()=>_call('topologyBuilderInit'), 100); }
+  }).catch(err => console.error(err));
 
   // Single history update per navigation (replaceState avoids bloating back-stack on repeated clicks)
   try {

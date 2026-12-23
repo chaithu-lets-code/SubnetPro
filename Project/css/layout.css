@@ -271,3 +271,25 @@
   font-size: 11px;
   text-align: center;
 }
+
+/* ── TOPOLOGY BUILDER ── */
+.topology-builder{max-width:1180px;margin:0 auto}
+.tb-toolbar{display:flex;justify-content:space-between;gap:10px;margin-bottom:12px;padding:10px;background:var(--bg1);border:1px solid var(--border);border-radius:10px}
+.tb-tool-group,.tb-action-group{display:flex;flex-wrap:wrap;gap:6px}
+.tb-action-group{justify-content:flex-end}
+.tb-tool,.tb-action{min-height:34px;padding:7px 10px;border:1px solid var(--border2);border-radius:7px;background:var(--bg3);color:var(--muted2);font-family:var(--mono);font-size:10px;font-weight:700;cursor:pointer}
+.tb-tool:hover,.tb-action:hover{border-color:var(--blue);color:var(--text)}
+.tb-tool.active{border-color:var(--blue);background:rgba(91,156,246,.12);color:var(--blue)}
+.tb-action.danger{border-color:rgba(248,113,113,.28);color:var(--red)}
+.tb-layout{display:grid;grid-template-columns:190px minmax(0,1fr);gap:12px}
+.tb-properties{min-height:520px;padding:14px;background:var(--bg1);border:1px solid var(--border);border-radius:10px}
+.tb-panel-title{font-family:var(--mono);font-size:10px;color:var(--cyan);text-transform:uppercase;letter-spacing:.8px;margin-bottom:12px}
+.tb-empty{color:var(--muted);font-size:12px;line-height:1.6}
+.tb-label{display:block;margin:12px 0 5px;color:var(--muted2);font-family:var(--mono);font-size:9px;text-transform:uppercase}
+.tb-input{width:100%;height:36px;padding:8px 10px;border:1px solid var(--border2);border-radius:7px;background:var(--bg2);color:var(--text);font-family:var(--mono);font-size:11px}
+.tb-properties .tb-action{width:100%;margin-top:14px}
+.tb-canvas-wrap{position:relative;min-height:520px;overflow:hidden;border:1px solid var(--border);border-radius:10px;background:#070b14}
+.tb-canvas{display:block;width:100%;height:520px;touch-action:none;cursor:crosshair}
+.tb-node{cursor:pointer}
+.tb-status{position:absolute;left:12px;bottom:10px;max-width:calc(100% - 24px);padding:7px 10px;border:1px solid var(--border);border-radius:7px;background:rgba(7,9,15,.88);color:var(--muted2);font-family:var(--mono);font-size:9px;pointer-events:none}
+@media(max-width:900px){.tb-toolbar{align-items:flex-start;flex-direction:column}.tb-action-group{justify-content:flex-start}.tb-layout{grid-template-columns:1fr}.tb-properties{min-height:auto}.tb-canvas-wrap,.tb-canvas{min-height:420px;height:420px}}

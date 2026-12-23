@@ -30,6 +30,8 @@ assert.ok(html.includes("navigator.serviceWorker.register('./sw.js')"));
 assert.ok(html.includes('id="global-search-input"'));
 assert.ok(html.includes('Project/js/page-loader.js'));
 assert.ok(html.indexOf('Project/js/page-loader.js') < html.indexOf('Project/js/app.js'));
+assert.ok(html.includes('data-page="topology-builder"'));
+assert.ok(html.includes('id="page-topology-builder"'));
 
 for (const file of fs.readdirSync('Project/js').filter(f => f.endsWith('.js'))) {
   const source = fs.readFileSync(`Project/js/${file}`, 'utf8');
@@ -68,17 +70,27 @@ assert.ok(searchSource.includes("event.key === '/'"));
 const layout = fs.readFileSync('Project/css/layout.css', 'utf8');
 assert.ok(layout.includes('.global-search-results'));
 assert.ok(layout.includes('.global-search-result.active'));
+assert.ok(layout.includes('.topology-builder'));
+assert.ok(layout.includes('.tb-canvas'));
 
 const appSource = fs.readFileSync('Project/js/app.js', 'utf8');
 assert.equal((appSource.match(/^function gotoPageLegacy/gm) || []).length, 2);
 assert.equal(appSource.includes('const PAGE_SCRIPTS'), true);
 assert.equal(appSource.includes('function loadPageScripts'), true);
+assert.ok(appSource.includes("topologyBuilderInit"));
 
 const pageLoaderSource = fs.readFileSync('Project/js/page-loader.js', 'utf8');
 assert.ok(pageLoaderSource.includes("'Project/js/ospf-2.js'"));
 assert.ok(pageLoaderSource.includes("'ospf-atc': ['Project/js/ospf.js']"));
 assert.ok(pageLoaderSource.includes("'ospf-psel': ['Project/js/ospf.js']"));
+assert.ok(pageLoaderSource.includes("'topology-builder': ['Project/js/topology-builder.js']"));
 assert.ok(fs.readFileSync('Project/js/ospf.js', 'utf8').includes('function ospfAtcInit()'));
 assert.ok(fs.readFileSync('Project/js/ospf.js', 'utf8').includes('function ospfPselInit()'));
+
+const topologySource = fs.readFileSync('Project/js/topology-builder.js', 'utf8');
+new vm.Script(topologySource, { filename: 'topology-builder.js' });
+assert.ok(topologySource.includes("topologyBuilderInit"));
+assert.ok(topologySource.includes("STORAGE_KEY"));
+assert.ok(topologySource.includes("exportTopology"));
 
 console.log('Review tests passed');
