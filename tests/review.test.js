@@ -76,5 +76,9 @@ assert.equal(appSource.includes('function loadPageScripts'), true);
 
 const pageLoaderSource = fs.readFileSync('Project/js/page-loader.js', 'utf8');
 assert.ok(pageLoaderSource.includes("'Project/js/ospf-2.js'"));
+assert.ok(pageLoaderSource.includes("'ospf-atc': ['Project/js/ospf.js']"));
+assert.ok(pageLoaderSource.includes("'ospf-psel': ['Project/js/ospf.js']"));
+assert.ok(fs.readFileSync('Project/js/ospf.js', 'utf8').includes('function ospfAtcInit()'));
+assert.ok(fs.readFileSync('Project/js/ospf.js', 'utf8').includes('function ospfPselInit()'));
 
 console.log('Review tests passed');
