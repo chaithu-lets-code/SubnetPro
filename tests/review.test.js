@@ -84,6 +84,8 @@ assert.ok(pageLoaderSource.includes("'Project/js/ospf-2.js'"));
 assert.ok(pageLoaderSource.includes("'ospf-atc': ['Project/js/ospf.js']"));
 assert.ok(pageLoaderSource.includes("'ospf-psel': ['Project/js/ospf.js']"));
 assert.ok(pageLoaderSource.includes("'topology-builder': ['Project/js/topology-builder.js']"));
+assert.ok(pageLoaderSource.includes("id === 'topology-builder'"));
+assert.ok(pageLoaderSource.includes('topologyBuilderInit'));
 assert.ok(fs.readFileSync('Project/js/ospf.js', 'utf8').includes('function ospfAtcInit()'));
 assert.ok(fs.readFileSync('Project/js/ospf.js', 'utf8').includes('function ospfPselInit()'));
 
@@ -92,5 +94,9 @@ new vm.Script(topologySource, { filename: 'topology-builder.js' });
 assert.ok(topologySource.includes("topologyBuilderInit"));
 assert.ok(topologySource.includes("STORAGE_KEY"));
 assert.ok(topologySource.includes("exportTopology"));
+
+const serviceWorkerSource = fs.readFileSync('sw.js', 'utf8');
+assert.ok(serviceWorkerSource.includes('subnetlab-pro-v2'));
+assert.ok(serviceWorkerSource.includes("/\\.(js|css)$/"));
 
 console.log('Review tests passed');

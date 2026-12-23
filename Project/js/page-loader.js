@@ -131,6 +131,17 @@
     announcePage(id, page);
     loadPageScripts(id).then(() => {
       if (typeof runPageInit === 'function') runPageInit(id);
+      if (id === 'topology-builder') {
+        window.setTimeout(() => {
+          if (typeof window.topologyBuilderInit === 'function') window.topologyBuilderInit();
+        }, 50);
+        window.setTimeout(() => {
+          const topologyPage = document.getElementById('page-topology-builder');
+          if (topologyPage && topologyPage.querySelector('.tb-loading') && typeof window.topologyBuilderInit === 'function') {
+            window.topologyBuilderInit();
+          }
+        }, 500);
+      }
     }).catch(error => console.error(error));
 
     try {

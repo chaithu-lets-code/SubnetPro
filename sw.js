@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'subnetlab-pro-v1';
+const CACHE_VERSION = 'subnetlab-pro-v2';
 const CORE_CACHE = `${CACHE_VERSION}-core`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
 
@@ -77,6 +77,24 @@ self.addEventListener('fetch', event => {
         return (await cache.match(new URL('./index.html', BASE_URL).toString()))
           || (await cache.match(request))
           || new Response('SubnetLab Pro is offline.', { status: 503, headers: { 'Content-Type': 'text/plain' } });
+      }
+    })());
+    return;
+  }
+
+  const isCodeAsset = /\.(js|css)$/.test(url.pathname);
+  if (isCodeAsset) {
+    event.respondWith((async () => {
+      const cache = await caches.open(RUNTIME_CACHE);
+      try {
+        const response = await fetch(request);
+        if (response.ok) await cache.put(request, response.clone());
+        return response;
+      } catch (_) {
+        const cached = await cache.match(request);
+        if (cached) return cached;
+        const coreCache = await caches.open(CORE_CACHE);
+        return (await coreCache.match(request)) || Response.error();
       }
     })());
     return;

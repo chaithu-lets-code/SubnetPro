@@ -400,6 +400,11 @@
     buildShell();
   };
 
+  const topologyPage = document.getElementById('page-topology-builder');
+  if (topologyPage && topologyPage.classList.contains('active')) {
+    window.setTimeout(window.topologyBuilderInit, 0);
+  }
+
   window.registerPageCleanup?.('topology-builder', () => {
     state.drag = null;
   });
