@@ -10,10 +10,36 @@ It runs as a static application and can be installed as a Progressive Web App (P
 - IPv6 suite and conversion utilities
 - ARP, ICMP, DHCP, DHCP Relay, NAT/PAT, DNS, TLS, TCP, MTU, and ACL simulators
 - BGP, OSPF, EIGRP, MPLS, VLAN, STP/RSTP, QoS, and other networking labs
+- Topology Builder for creating visual network diagrams with drag-and-drop routers, switches, PCs, servers, and Internet devices
+- Global search with `Cmd/Ctrl+K` and `/` shortcuts
 - Password, MAC, port, VPN key, unit conversion, and BGP ASN utilities
 - Offline PWA support with installable application metadata
 - Browser history support for navigation between tools
 - Dark and light themes
+
+## Topology Builder
+
+The Topology Builder is a visual network-design and documentation tool.
+
+It supports:
+
+- Drag-and-drop routers, switches, PCs, servers, and Internet/cloud devices
+- Device names and IP-address labels
+- Point-to-point links between devices
+- Selecting and deleting devices
+- Saving and loading the topology in browser local storage
+- Importing and exporting topology JSON files
+- Clearing or rebuilding a topology canvas
+
+The Topology Builder is **diagram-focused**. It does not currently:
+
+- Generate router or switch CLI configurations
+- Configure interfaces or routing protocols
+- Assign VLANs or run spanning-tree calculations
+- Simulate packet forwarding or test connectivity
+- Replace Packet Tracer, GNS3, EVE-NG, or physical laboratory equipment
+
+Use the builder to plan and document a network, then implement the design in a network simulator or real device configuration environment.
 
 ## Requirements
 
@@ -56,6 +82,10 @@ The test suite validates:
 - Direct email links
 - PWA manifest and service-worker assets
 - JavaScript syntax across project modules
+- Global Search markup and keyboard shortcuts
+- Topology Builder navigation, module, styles, and local/JSON actions
+- OSPF comparator module mappings
+- Lazy page-loader integration
 
 ## PWA installation
 
@@ -92,6 +122,9 @@ Project/pages/             Standalone HTML protocol pages
 icons/                     PWA icons
 manifest.webmanifest       PWA install metadata
 sw.js                      Offline service worker
+Project/js/global-search.js Global search module
+Project/js/page-loader.js  Lazy page loader and navigation
+Project/js/topology-builder.js Visual topology builder
 tests/review.test.js       Automated review checks
 .github/workflows/         GitHub Pages deployment workflow
 ```
